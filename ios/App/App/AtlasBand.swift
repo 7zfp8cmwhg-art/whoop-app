@@ -339,7 +339,7 @@ final class AtlasBand: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
            Live-Ausgabe (139) an und Start (124). Kein zweiter Start, solange einer laeuft: ein
            Doppelstart kann die Begleit-Aufzeichnung (optisch/IMU) beim Stopp anlassen. */
         if on {
-            if ecgOn { log("EKG laeuft schon: kein zweiter Start"); return }
+            if ecgOn { log("EKG laeuft schon: kein zweiter Start"); onEvent?("ecgAck", ["op": 0, "result": -3]); return }
             ecgOn = true; ecgStage = 1; let myStart = Date(); ecgStartedAt = myStart
             // Sicherheitsnetz: stoppt die Web-App nicht (gesperrt, beendet), stoppt der iOS-Teil nach 90 s selbst
             DispatchQueue.main.asyncAfter(deadline: .now() + 90) { [weak self] in
