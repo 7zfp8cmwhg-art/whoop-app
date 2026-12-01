@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="atlas-build" content="96-2026-10-17a">
+<meta name="atlas-build" content="97-2026-12-01a">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4585,13 +4585,17 @@ let _ecg=null;
 function _ecgPlug(){return typeof wAtlasPlug==='function'?wAtlasPlug():null;}
 // Bereits quittierte Daten erneut vom Band lesen (nur iOS-App, MG): setzt den Lesezeiger des
 // Bandes 36 h zurueck; das Band haelt ~20 Tage. Danach normaler Abgleich.
-// Ab gestern 21 Uhr; vorsichtig mit der Roh-Rate (1 s/Seite), weil die alte Version beim MG die
-// Roh-Aufzeichnung einschaltete. Zu viel gelesen schadet nicht (jede Sekunde zaehlt nur einmal).
-window.wRecoverNight=async function(){const P=wAtlasPlug();if(!P||!P.recover){flash('Nur in der iPhone-App');return;}
-  const cfg0=wbleCfg();if(Date.now()-num(cfg0.recoverAt)<30*60e3){flash('Zurückholen läuft schon — bitte nicht erneut starten');return;}
-  const from=new Date();from.setDate(from.getDate()-1);from.setHours(21,0,0,0);const hours=Math.min(36,Math.max(2,(Date.now()-from.getTime())/3600e3));
-  if(!confirm('Ab gestern 21 Uhr erneut vom Band lesen? Weil die alte Version Rohdaten aufzeichnete, kann das 1–3 Stunden dauern: iPhone ans Ladekabel, Atlas offen lassen, WHOOP-App geschlossen.'))return;
-  try{cfg0.recoverAt=Date.now();save();await P.recover({hours,secPerPage:1});flash('Zurückholen läuft — die Werte erscheinen nach und nach');}catch(e){flash('Fehlgeschlagen: '+String(e&&e.message||e));}};
+// Ab 18 Uhr vor der Nacht k (heute oder gestern). Doppelt Gelesenes zaehlt nie doppelt, am Band wird nichts geloescht.
+window.wRecoverNight=async function(k){const P=wAtlasPlug();if(!P||!P.recover){flash('Nur in der iPhone-App');return;}
+  const cfg0=wbleCfg(),now=Date.now();if(now-num(cfg0.recoverAt)<10*60e3){flash('Nachladen läuft schon');return;}
+  k=typeof k==='string'?k:todayStr();const from=dayDate(k);from.setDate(from.getDate()-1);from.setHours(18,0,0,0);const hours=Math.min(56,Math.max(2,(now-from.getTime())/3600e3));
+  /* Zuerst gezielt (10 s je Seite, normal sind 13,6). Reicht das nicht, beim zweiten Mal binnen 24 h gruendlich
+     (1 s je Seite, falls alte Roh-Aufzeichnungen dazwischenliegen). Doppelt Gelesenes zaehlt nie doppelt. */
+  const deep=now-num(cfg0.recoverAt)<24*3600e3;
+  if(!confirm(deep?'Noch einmal gründlich vom Band laden? Das kann 1–3 Stunden dauern. iPhone ans Ladekabel, Atlas offen lassen, WHOOP-App schließen.':'Daten seit '+(k===todayStr()?'gestern':'vorgestern')+' 18 Uhr noch einmal vom Band laden? Das dauert meist einige Minuten. Lass Atlas offen und das Band in der Nähe. Es wird nichts gelöscht.'))return;
+  try{await P.recover({hours,secPerPage:deep?1:10});cfg0.recoverAt=now;save();flash('Nachladen läuft. Die Nacht wird danach neu berechnet.');render();}catch(e){flash('Fehlgeschlagen: '+String(e&&e.message||e));}};
+function slpGapHtml(k){const w=_vitW(k),t=x=>new Date(x*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});if(w._src!=='band'||!_wPartNight(w))return '';const c=w._slCut||{},P=wAtlasPlug(),on=P&&P.recover&&num(wbleCfg().gen)===5;
+  return `<div class="hx-rej"><b>${k===todayStr()?'Die letzte Nacht':'Die Nacht zum '+_hxD(k)} ist unvollständig.</b><p>${c.e?'Ab '+t(c.e)+' Uhr':c.s?'Vor '+t(c.s)+' Uhr':'Mitten in der Nacht'} fehlen Daten. Atlas wertet sie nicht als ganze Nacht.</p>${on?`<button class="sm" onclick="wRecoverNight('${k}')">Fehlende Daten vom Band laden</button>`:''}</div>`;}
 window.openEcg=async function(){
   const cfg=wbleCfg();if(num(cfg.gen)!==5){flash('EKG gibt es nur beim WHOOP MG');return;}
   // laeuft noch eine Messung, erst sauber beenden: danach ist immer ein neuer Start moeglich
@@ -7168,7 +7172,7 @@ function hxVerdict(H){const c=HX_LVL[H.head[1]]||HX_LVL[0],miss=H.cov.filter(x=>
     ${miss.length?`<details class="hx-more" ${_hxOpen.has('cov')?'open':''} ontoggle="hxTog('cov',this.open)"><summary>Noch nicht bewertbar (${miss.length})</summary>${miss.map(x=>`<div class="hx-kv"><span>${x[0]}</span><span class="mut">${escapeHtml(x[2])}</span></div>`).join('')}</details>`:''}</section>`;}
 function hxNightHtml(H){const w=H.nk?_vitW(H.nk):{},hm=x=>x==null?'–':String(Math.floor(x)).padStart(2,'0')+':'+String(Math.round((x%1)*60)%60).padStart(2,'0');
   const tg={rhr:'Optimum 40–45',hrvMs:(hxGoals().find(g=>g.id==='z_hrv')||{}).opt||'',spo2:'ab 95 %',bp:'Optimum 90–109/60–69'};
-  return hxSec(H.fresh||!H.nk?'Letzte Nacht und Werte im Verhältnis':'Nacht zum '+_hxD(H.nk)+' und Werte im Verhältnis',escapeHtml(H.rel.txt))+`<section class="panel">${slpRejHtml(todayStr())}
+  return hxSec(H.fresh||!H.nk?'Letzte Nacht und Werte im Verhältnis':'Nacht zum '+_hxD(H.nk)+' und Werte im Verhältnis',escapeHtml(H.rel.txt))+`<section class="panel">${slpRejHtml(todayStr())}${slpGapHtml(todayStr())||slpGapHtml(_hxAgo(1))}
     ${H.nk?`<button class="hx-sleep" onclick="openTrend('sleepHours')"><span><b>${w.sleepHours!=null?fmtH(w.sleepHours):'–'}</b> Schlaf</span><span class="mut">${hm(w.bedHour)} bis ${hm(w.wakeHour)}${w.slWakes!=null?' · '+w.slWakes+'× wach':''}</span></button>`:`<p class="sm mut" style="margin:0 0 12px">Für die letzten 3 Tage fehlt eine ausgewertete Nacht.</p>`}
     <div class="hx-axis" aria-hidden="true"><span>tiefer</span><span>dein Normalbereich</span><span>höher</span></div>
     ${H.rel.rows.map(r=>{const bad=r.off&&(r.z>0?1:-1)===r.bad,val=r.v==null?'–':r.f==='bp'?Math.round(r.v)+(r.dia?'/'+Math.round(r.dia):''):_hxR(r.v,r.d)+' '+r.u,x=r.z==null?null:clamp(50+r.z*14,4,96);
@@ -12536,43 +12540,53 @@ class WDayAgg{
    die fertigen Tageswerte. Faellt der Speicher aus, rechnet jeder Abgleich
    wie bisher nur mit dem, was er selbst bekam. */
 const WEP_KEEP_DAYS=3;   // 25.11.: zurueck auf 3 — mit 4 Tagen Rohdaten scheiterte das Speichern am iPhone (Nacht 24./25.)
+/* Zwischenspeicher der Epochen (01.12. gehaertet). Realer Fehler, Nacht 30.11./1.12.: Nach einem gescheiterten
+   Speichern wurde ALLES geleert; danach fehlte der Vorabend, die neue Nacht hatte weniger Epochen als die um 3:17
+   gerechnete und blieb stehen. Jetzt: nie alles leeren. Scheitert etwas, Verbindung neu oeffnen (iOS verliert sie im
+   Hintergrund), dann hoechstens Tage vor gestern loeschen. Nicht Gespeichertes bleibt in mem und zaehlt beim Laden mit. */
 const _wEpDb={
-  _p:null,
+  _p:null,mem:new Map(),lastErr:'',loadErr:false,fails:0,partial:false,
   _open(){
     if(!this._p)this._p=new Promise((res,rej)=>{
       try{const r=indexedDB.open('atlas_whoop',1);
         r.onupgradeneeded=()=>{r.result.createObjectStore('ep');};
-        r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}
+        r.onsuccess=()=>{const db=r.result;db.onclose=()=>{this._p=null;};db.onversionchange=()=>{try{db.close();}catch(e){}this._p=null;};res(db);};
+        r.onerror=()=>rej(r.error);}catch(e){rej(e);}
     });
     return this._p;
   },
+  async _reopen(){try{const db=await this._p;db&&db.close();}catch(e){}this._p=null;},
+  _note(e){this.lastErr=String((e&&((e.name||'')+': '+(e.message||'')))||e||'Fehler').slice(0,120);},
   _keys(){const out=[];for(let i=0;i<WEP_KEEP_DAYS;i++){const d=new Date();d.setDate(d.getDate()-i);out.push(todayStr(d));}return out;},
-  async load(){
-    const out=new Map();
-    try{
-      const db=await this._open();
-      for(const k of this._keys()){
-        const arr=await new Promise((res)=>{const q=db.transaction('ep').objectStore('ep').get(k);
-          q.onsuccess=()=>res(q.result);q.onerror=()=>res(null);});
-        if(Array.isArray(arr)&&arr.length){const m=new Map();arr.forEach(e=>m.set(Math.floor(e.t/30),e));out.set(k,m);}
-      }
-    }catch(e){}
+  // je 30-s-Epoche den Stand mit mehr Messungen behalten
+  _union(a,b){if(!a||!a.size)return b;if(!b||!b.size)return a;const o=new Map(a),n=e=>{let x=num(e.sm)>>>0,c=0;while(x){c+=x&1;x>>>=1;}return c||num(e.hrN);};b.forEach((e,k)=>{const x=o.get(k);if(!x||n(e)>n(x))o.set(k,e);});return o;},
+  async _loadOnce(){const out=new Map(),db=await this._open();
+    for(const k of this._keys()){const arr=await new Promise((res,rej)=>{const q=db.transaction('ep').objectStore('ep').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});
+      if(Array.isArray(arr)&&arr.length){const m=new Map();arr.forEach(e=>m.set(Math.floor(e.t/30),e));out.set(k,m);}}
+    return out;},
+  async load(){let out=null;this.loadErr=false;
+    for(let t=0;t<2&&!out;t++){try{out=await this._loadOnce();}catch(e){this._note(e);await this._reopen();}}
+    if(!out){out=new Map();out.err=true;this.loadErr=true;this.partial=true;this.fails++;}else this.fails=0;
+    const keep=this._keys();this.mem.forEach((m,k)=>{if(keep.indexOf(k)<0)this.mem.delete(k);else out.set(k,this._union(out.get(k),m));});
     return out;
   },
-  // true nur, wenn die Transaktion wirklich abgeschlossen ist (22.11.: vorher auch bei Fehler -> Teil geloescht, Epochen weg)
-  async save(days){
-    try{
-      const db=await this._open(),keep=this._keys();
-      return await new Promise((res)=>{
-        const tx=db.transaction('ep','readwrite'),st=tx.objectStore('ep');
-        days.forEach((ep,k)=>st.put(Array.from(ep.values()),k));
-        const q=st.getAllKeys();
-        q.onsuccess=()=>(q.result||[]).forEach(k=>{if(keep.indexOf(k)<0)st.delete(k);});
-        tx.oncomplete=()=>{this.lastErr='';res(true);};tx.onerror=()=>{this.lastErr=String((tx.error&&(tx.error.name+': '+tx.error.message))||'Fehler').slice(0,120);res(false);};tx.onabort=()=>{this.lastErr=this.lastErr||String((tx.error&&tx.error.name)||'abgebrochen');res(false);};
-      });
-    }catch(e){this.lastErr=String(e&&e.message||e).slice(0,120);return false;}
-  },
-  async clear(){try{const db=await this._open();db.transaction('ep','readwrite').objectStore('ep').clear();}catch(e){}}
+  async _saveOnce(days){const db=await this._open(),keep=this._keys();
+    await new Promise((res,rej)=>{const tx=db.transaction('ep','readwrite'),st=tx.objectStore('ep');
+      // war in dieser Sitzung ein Lesen gescheitert, koennen die Tage hier unvollstaendig sein: mit dem Gespeicherten vereinen, nie ersetzen
+      days.forEach((ep,k)=>{if(!this.partial){st.put(Array.from(ep.values()),k);return;}
+        const g=st.get(k);g.onsuccess=()=>{const m=new Map();(Array.isArray(g.result)?g.result:[]).forEach(e=>m.set(Math.floor(e.t/30),e));st.put(Array.from(this._union(ep,m).values()),k);};});
+      const q=st.getAllKeys();q.onsuccess=()=>(q.result||[]).forEach(k=>{if(keep.indexOf(k)<0)st.delete(k);});
+      tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error||new Error('abgebrochen'));});},
+  // Platz schaffen: nur Tage VOR gestern, die nicht gerade gespeichert werden
+  async _dropOld(days){const db=await this._open(),y=this._keys()[1];
+    await new Promise((res,rej)=>{const tx=db.transaction('ep','readwrite'),st=tx.objectStore('ep'),q=st.getAllKeys();
+      q.onsuccess=()=>(q.result||[]).forEach(k=>{if(k<y&&!days.has(k))st.delete(k);});tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error);});},
+  // true nur, wenn die Transaktion wirklich abgeschlossen ist (22.11.)
+  async save(days){if(!days||!days.size)return true;
+    for(let t=0;t<3;t++){try{if(t===2)await this._dropOld(days);await this._saveOnce(days);days.forEach((m,k)=>this.mem.delete(k));if(t)_wBleLog('Zwischenspeicher: nach Versuch '+(t+1)+' gespeichert ('+this.lastErr+')');this.lastErr='';return true;}
+      catch(e){this._note(e);await this._reopen();}}
+    days.forEach((m,k)=>this.mem.set(k,this._union(m,this.mem.get(k))));return false;
+  }
 };
 
 
@@ -13761,9 +13775,20 @@ function wFinalizeDay0(agg,dayKey,gen){
   // Neuinstallation), werden trotzdem gerechnet und danach mit dem alten Teil zusammengefuehrt.
   const _oSp=_wSerSpan(w0&&w0.stress),_oEnd=_oSp[1]>=0?num(w0.stress.t0)+_oSp[1]*300+300:0,_nEnd=ep.length?ep[ep.length-1].t:0;
   const dayExt=dayCov<oldDay*0.98&&_oEnd>0&&_nEnd>_oEnd+1800&&dayCov>=60,dayOld=dayExt?JSON.parse(JSON.stringify(w0)):null;
-  const doNight=!sameN&&nightCov>=oldNight*(staleN?0.8:0.95),doDay=dayCov>=oldDay*0.98||dayExt;
+  /* OFFENE NACHT (01.12.): Die gespeicherte Rechnung endete im Schlaf, genau am damaligen Datenende (z. B. 3:17), und
+     inzwischen gibt es >= 30 min spaetere Daten. Dann darf die alte Rechnung nicht stehen bleiben, auch wenn jetzt
+     frueher Daten fehlen. Bedingung: die 2 h vor dem alten Datenende sind da (anschliessend); der fehlende Anfang
+     wird dann als luecke_beginn gemeldet. Sonst gilt die alte Nacht als unvollstaendig (unten). */
+  const _oL=_wOpenEnd(w0,nep),openN=!sameN&&_oL>0,
+    joinN=openN&&nep.filter(e=>e.t<=_oL&&e.t>_oL-7200&&e.hr>0).length>=200;
+  const doNight=!sameN&&(nightCov>=oldNight*(staleN?0.8:0.95)||joinN),doDay=dayCov>=oldDay*0.98||dayExt;
   if(!doNight&&!sameN)w0._skipN=nightCov+'/'+Math.round(oldNight);else if(doNight)delete w0._skipN;
   if(!doDay)w0._skipD=dayCov+'/'+Math.round(oldDay);else delete w0._skipD;
+
+  if(openN&&!doNight&&!/^luecke_/.test(w0._slNote||'')){   // Ende unbekannt: nichts davon als ganze Nacht zeigen oder werten
+    if(w0.sleepHours!=null&&w0._slPartH==null)w0._slPartH=w0.sleepHours;['sleepHours','wakeHour','rhr','hrvMs','hrvLn','respRate','sleepCover'].forEach(f=>{delete w0[f];});
+    w0._slNote='luecke_ende';w0._slCut={s:null,e:_oL+30,s0:null,e1:null};w0._ftN=Date.now();n++;
+    if(dd.sleep&&dd.sleep._band_hours!=null&&num(dd.sleep.hours)===num(dd.sleep._band_hours)){delete dd.sleep.hours;delete dd.sleep._band_hours;}}
 
   let sleep={ok:false},stg=null,ssum=null,beatNoisy=false,win0=null,cutS=null,cutE=null,cutS0=null,cutE1=null,holes=[],noVals=false,slpBlocks=null,_oldHrv=null;
   // aktive Bewegung in einer Epoche: Unruhe > 0,02 g oder Winkelsprung >= 30 Grad
@@ -14705,7 +14730,8 @@ const WHRV_VER=2;
 /* App-Stand: muss gleich <meta name="atlas-build"> im Kopf sein; bei jedem
    Deploy erhoehen. Ein offener Tab vergleicht ihn mit der ausgelieferten
    Datei und laedt sich neu, sobald er nichts unterbricht (atlasCheckUpdate). */
-const APP_BUILD='96-2026-10-17a';
+// Nur noch EINE Stelle: die Nummer steht im Kopf (01.12.: sie war seit 17.10. nicht erhoeht, Updates kamen nicht an)
+const APP_BUILD=(document.querySelector('meta[name="atlas-build"]')||{}).content||'0';
 /* Rechen-Version, mit der DIESES Geraet seine lokalen Rohdaten zuletzt neu
    gerechnet hat — nur lokal (nicht im Konto): kam algoVer frueher per Abgleich
    von einem anderen Geraet, liess dieses Geraet seine eigenen Rohnaechte alt. */
@@ -14731,6 +14757,10 @@ function wRepairOld(){let n=0;
    halbe Rechnung entstand (Notbremse, Abbruch, anderes Geraet). */
 // zuerst mit Rohdaten neu rechnen, dann uebrige falsche Naechte ohne Rohdaten aufraeumen
 async function wHealNights(){if(window._atlasStale||WBLE.drain)return 0;let n=0;try{n=await _wHealNights0();}catch(e){}return n+_wFixFalseSleep();}
+/* Offene Nacht: Zeit der letzten Epoche der gespeicherten Rechnung, wenn der Schlaf genau dort endete (<= 10 min) und es
+   jetzt mindestens 30 min spaetere, direkt anschliessende Daten gibt. Sonst 0. */
+function _wOpenEnd(w,E){const l=num(String((w&&w._nSig)||'').split(':')[1]),o=num(((w&&w._slDiag)||{}).off);
+  return l>0&&o>0&&l+30-o<=600&&E.length&&E[E.length-1].t>=l+1800&&E.some(e=>e.t>l&&e.t<=l+1800)?l:0;}
 async function _wHealNights0(){
   if(window._atlasStale||WBLE.drain)return 0;   // nicht mitten im Lesen
   const stored=await _wEpDb.load();const keys=Array.from(stored.keys()).sort();if(!keys.length)return 0;
@@ -14743,7 +14773,8 @@ async function _wHealNights0(){
     // auch Naechte ohne gespeicherten Schlafpuls (vor dem 8.10. gerechnet): fuer die Grafik nachholen
     // ...und Naechte mit der alten HRV-Regel (zweite Haelfte, wenn hoeher): mit der ganzen Nacht neu
     const noHr=w.hyp&&((w._slDiag&&!_wNightCur(w))||w._hrvMode==='2. Haelfte'||w._swV!==3)&&have>=old*0.95;
-    if(have>=old+60||noHr)todo.push(k);});
+    const open=_wOpenEnd(w,nE)>0&&!/^luecke_/.test(w._slNote||'');
+    if(have>=old+60||noHr||open)todo.push(k);});
   let n=0;todo.forEach(k=>{agg.touched.add(k);try{n+=wFinalizeDay(agg,k,_wDayGen(k,gen)).written;}catch(e){}});
   if(todo.length){n+=wDeriveFrom(todo[0]);wUpdateVo2max();_wBleLog('Nacht neu gerechnet (mehr Daten): '+todo.join(', '));}
   return n;
@@ -14814,6 +14845,19 @@ function _hrvMethLabel(m){m=String(m||'');const g=(m.match(/raster_(\d+)ms/)||[]
     :m.indexOf('fenster_ln')===0?'5-min-Fenster, ln-Mittel':g?'':m;
   return g?(base?base+', ':'')+'Rundungsraster '+g+' ms herausgerechnet':base;}
 /* Nacht-Diagnose als Text (Diagnose kopieren): Schlaf-Fenster, Band-Schlafzustand, HRV-Nebenwerte */
+/* Ruhepuls-Pruefung fuer die Diagnose (01.12.): 1. Puls-Byte gegen Puls aus den Schlagabstaenden (unabhaengig),
+   2. eigene Werte des alten WHOOP-Exports. Aendert keinen Wert. */
+async function wRhrCheck(){const out=[],pc=(a,p)=>{const x=a.slice().sort((m,n)=>m-n);return x[Math.min(x.length-1,Math.floor(p*x.length))];},r1=x=>x==null?null:Math.round(x*10)/10;
+  let st=new Map();try{st=await _wEpDb.load();}catch(e){}
+  out.push('Zwischenspeicher: '+(_wEpDb._keys().map(k=>k+' '+((st.get(k)||{size:0}).size)+' Epochen').join(' · '))+(_wEpDb.mem.size?' · nur im Arbeitsspeicher: '+[..._wEpDb.mem.keys()].join(', '):'')+(_wEpDb.lastErr?' · Fehler: '+_wEpDb.lastErr:''));
+  const ag=new WDayAgg(null,st);for(let i=0;i<3;i++){const d=new Date();d.setDate(d.getDate()-i);const k=todayStr(d),w=((S.days[k]||{}).whoop)||{},g=w._slDiag||{};
+    out.push(k+' Rechnung: '+JSON.stringify({sig:w._nSig,ep:w._nightEp,skip:w._skipN,note:w._slNote,cut:w._slCut,bloecke:w.blocks&&w.blocks.length,av:w._avN,rhr:w.rhr,art:w._rhrMethod}));
+    if(!(num(g.on)>0))continue;const E=ag.nightEpochs(k).filter(e=>e.t>=g.on&&e.t<=g.off);const hb=E.filter(e=>e.hr>0).map(e=>e.hr),rr=[].concat(...E.map(e=>e.rr||[])).filter(v=>v>=400&&v<=2000);if(hb.length<60)continue;
+    let lo=null;for(let q=0;q+60<=hb.length;q++){let z=0;for(let x=q;x<q+60;x++)z+=hb[x];z/=60;if(lo==null||z<lo)lo=z;}
+    out.push(k+' Puls im Schlaf: '+JSON.stringify({band:r1(_med(hb)),ausSchlagabstaenden:rr.length>500?r1(60000/_med(rr)):null,schlaege:rr.length,p5:r1(pc(hb,0.05)),tiefste30min:r1(lo)}));}
+  const by={};Object.keys(S.days).sort().forEach(k=>{const w=(S.days[k]||{}).whoop;if(!w||!(num(w.rhr)>0))return;const g=(w._src||'?')+' Gen '+(num(w._gen)||'?');(by[g]=by[g]||[]).push([k,num(w.rhr)]);});
+  Object.keys(by).forEach(g=>{const L=by[g],v=L.map(x=>x[1]),l=v.slice(-30);out.push('Ruhepuls '+g+': '+JSON.stringify({n:v.length,von:L[0][0],bis:L[L.length-1][0],min:Math.min(...v),p5:pc(v,0.05),median:_med(v),p95:pc(v,0.95),max:Math.max(...v),ab64Pct:Math.round(v.filter(x=>x>=64).length/v.length*100),letzte30Median:_med(l)}));});
+  return out;}
 function wNightDiagTxt(k){const w=((S.days[k]||{}).whoop)||{};if(w._src!=='band')return k+': keine Band-Nacht';
   const g=Object.assign({},w._slDiag||{});const hrs=g.hrs;delete g.hrs;
   const hv={hrvMs:w.hrvMs,methode:w._hrvMethod,fenster:w._hrvWin,verworfen:w._hrvRej,ungewichtet:w._hrvAllUnw,tief:w._hrvDeep,letzteTief:w._hrvLastSws,
@@ -14903,7 +14947,7 @@ window.wCopyDiag=async function(){const st=Object.assign({},WBLE.atlasSt||{});le
   const nr=wNightReport(lg);
   const cfg=wbleCfg(),t=['ATLAS DIAGNOSE '+new Date().toISOString(),'Status: '+JSON.stringify(Object.fromEntries(Object.entries(st).filter(([a,b])=>typeof b!=='object'))),
     'Band: '+JSON.stringify({gen:cfg.gen,deviceId:!!cfg.deviceId,lastSync:cfg.lastSync&&new Date(cfg.lastSync).toISOString(),lastRecords:cfg.lastRecords,battery:cfg.battery}),
-    'Nacht: '+(nr?nr.txt:'kein Protokoll'),'Nacht-Diagnose:',...[0,1].map(i=>{const d=new Date();d.setDate(d.getDate()-i);return wNightDiagTxt(todayStr(d));}),'HRV-Übergang: '+JSON.stringify(wHrvMig())+' · Erholung ln-Prüfung (Export): '+JSON.stringify(wRecLnCheck()),'Check:',...wSystemCheck().map(x=>(x.ok?'✓ ':'○ ')+x.n+': '+(x.ok?x.v:x.why)),'Protokoll iPhone:',...lg,'Protokoll App:',...(()=>{try{return JSON.parse(localStorage.getItem('atlas_blelog')||'[]');}catch(e){return [];}})().slice(-40)].join('\n');
+    'Nacht: '+(nr?nr.txt:'kein Protokoll'),'Nacht-Diagnose:',...[0,1].map(i=>{const d=new Date();d.setDate(d.getDate()-i);return wNightDiagTxt(todayStr(d));}),'Ruhepuls-Prüfung:',...(await wRhrCheck().catch(e=>['Fehler: '+String(e&&e.message||e).slice(0,120)])),'App-Version: '+APP_BUILD+' · Datei '+document.lastModified,'HRV-Übergang: '+JSON.stringify(wHrvMig())+' · Erholung ln-Prüfung (Export): '+JSON.stringify(wRecLnCheck()),'Check:',...wSystemCheck().map(x=>(x.ok?'✓ ':'○ ')+x.n+': '+(x.ok?x.v:x.why)),'Protokoll iPhone:',...lg,'Protokoll App:',...(()=>{try{return JSON.parse(localStorage.getItem('atlas_blelog')||'[]');}catch(e){return [];}})().slice(-40)].join('\n');
   try{await navigator.clipboard.writeText(t);flash('Diagnose kopiert — im Chat einfügen');}catch(e){prompt('Diagnose (kopieren):',t);}};
 
 /* ===== VITALS (Gesundheit) nach dem Vorbild OpenVitals (sourcetms.com/notes/reaing-my-old-whoop):
@@ -15172,6 +15216,8 @@ async function _wAtlasIngest1(){
     const r=await P.read();if(!r||!r.name||r.name===lastName)break;lastName=r.name;
     if(!agg){if(syncTok()){try{await pullState(false);}catch(e){}}
       const stored=await _wEpDb.load();
+      // Lesen gescheitert: nichts quittieren, der Teil bleibt auf dem iPhone. Nach 3 Versuchen ohne Speicher weiter.
+      if(stored.err&&_wEpDb.fails<3){_wBleLog('Zwischenspeicher nicht lesbar ('+_wEpDb.lastErr+'): später erneut');return 0;}
       agg=new WDayAgg(k=>{fin.push(k);},stored);agg.hold=true;}
     gen=r.gen||gen;   // je Block: der Name traegt die Generation des Bandes, das ihn geschrieben hat
     const b=_wB64(r.b64);let o=0;
@@ -15186,10 +15232,9 @@ async function _wAtlasIngest1(){
        immer wieder dasselbe Teil (303 Messungen), 135 Teile stauten sich, die Nacht zeigte nur 1 h. Jetzt: weiterlesen,
        die Daten sind im Speicher (agg); geloescht wird erst NACH dem Rechnen und Sichern der Tage (unten). */
     // read() liefert immer das AELTESTE ungeloeschte Teil -> ohne Loeschen nie weiter (so hing die App am selben Teil).
-    // Speichern gescheitert: Zwischenspeicher einmal leeren und erneut versuchen; klappt es nicht, trotzdem weiter
-    // (Daten sind in diesem Durchgang im Speicher; die Tage werden direkt danach gerechnet und im Konto gesichert).
-    if(!saved){const why=_wEpDb.lastErr||'?';try{await _wEpDb.clear();const snap=agg.snapshot();saved=snap.size?await _wEpDb.save(snap):true;}catch(e){}
-      if(!late.length)_wBleLog('Zwischenspeicher: '+why+(saved?' — geleert, jetzt gespeichert':' — weiter ohne Zwischenspeicher'));late.push(r.name);}
+    // Speichern gescheitert: nichts leeren. Die Daten bleiben in _wEpDb.mem und zaehlen in jedem weiteren Durchgang mit
+    // (geht die App vorher zu, lassen sie sich vom Band nachladen: wRecoverNight).
+    if(!saved){if(!late.length)_wBleLog('Zwischenspeicher: '+(_wEpDb.lastErr||'?')+' — bleibt im Arbeitsspeicher');late.push(r.name);}
     try{await P.commit({name:r.name});}catch(e){}
     await new Promise(r=>setTimeout(r,0));   // je Teil die Oberflaeche durchlassen
   }
@@ -15676,7 +15721,25 @@ function _ptSleep16(ck,kk,J){
    {const y=dayDate(kk);y.setDate(y.getDate()-1);const yk=todayStr(y),b=JSON.stringify(S.days[yk].whoop.rhr)+S.days[yk].whoop._slDiag.bs.sl2,n=_wFixFalseSleep(),q=S.days[kk].whoop,n2=_wFixFalseSleep();
     ck('Wach statt Schlaf W11: gespeicherter Fehler (30.11.) wird ohne Rohdaten bereinigt, echte Nacht und Belastung bleiben',n===1&&n2===0&&q.rhr==null&&q.skinTemp==null&&q._slPartH==null&&q.hyp==null&&q.naps==null&&q.recoveryScore==null&&q.trimpDay===12&&S.days[kk].sleep.hours==null&&b===JSON.stringify(S.days[yk].whoop.rhr)+S.days[yk].whoop._slDiag.bs.sl2,JSON.stringify([n,n2,q,S.days[kk].sleep]));}
    prev(true);S.days[kk]=Object.assign(defDay(),{whoop:{_src:'band',_gen:5,rhr:79,_slDiag:{on:1,off:Math.floor(dayDate(kk).getTime()/1000)+40140,ep:442,bs:{n:391,sl2:0}}},sleep:{hours:6,_band_hours:1.7}});bumpVer();_wFixFalseSleep();ck('Wach statt Schlaf W12: selbst eingetragene Schlafzeit bleibt',S.days[kk].sleep.hours===6,JSON.stringify(S.days[kk].sleep));
+   _ptOpenTests(ck,kk);
    }finally{if(sk)S.slKeep=sk;else delete S.slKeep;}}
+}
+/* Nacht 30.11./1.12.: Daten kamen bis 3:17, spaeter fehlte ein Teil im Speicher. Die halbe Nacht darf nie stehen bleiben. */
+function _ptOpenTests(ck,kk){const T0=Math.floor(dayDate(kk).getTime()/1000),pd=dayDate(kk);pd.setDate(pd.getDate()-1);const P=todayStr(pd),
+  full=_ptNight(kk,[[-12,-2.03,'wa',90,0],[-2.03,3.2,'sl',62,2],[3.2,3.3,'wa',75,0],[3.3,7.67,'sl',59,2],[7.67,14,'wa',90,0]],{keep:true,gen:5,to:13}).ag,
+  get=k=>{const d=full.days.get(k);return d?d.ep:(full.stored.get(k)||new Map());},
+  // a..b = vorhandene Stunden ab Mitternacht
+  run=(a,b)=>{const st=new Map(),f=k=>new Map([...get(k)].filter(([q,e])=>e.t>=T0+a*3600&&e.t<=T0+b*3600));[P,kk].forEach(k=>{const m=f(k);if(m.size)st.set(k,m);});const ag=new WDayAgg(null,st);ag.keepFrom='0000';ag.touched.add(kk);wFinalizeDay(ag,kk,5);return S.days[kk].whoop;},
+  hr=x=>x==null?null:(x-T0)/3600,J=w=>JSON.stringify({on:hr((w._slDiag||{}).on),off:hr((w._slDiag||{}).off),sl:w.sleepHours,p:w._slPartH,n:w._slNote,r:w.rhr,sk:w._skipN});
+  const fresh=()=>{S.days[kk]=defDay();bumpVer();},good=w=>Math.abs(hr(w._slDiag.off)-7.67)<=0.1&&w.sleepHours>9&&!_wPartNight(w);
+  fresh();run(-12,3.283);let w=run(-12,13);ck('Offene Nacht N1: alle Daten da, Nacht läuft bis 7:40 weiter',good(w),J(w));
+  fresh();run(-12,3.283);w=run(0,13);ck('Offene Nacht N2: Vorabend fehlt, die Nacht bleibt nicht bei 3:17 stehen und gilt als unvollständig',Math.abs(hr(w._slDiag.off)-7.67)<=0.1&&w._slNote==='luecke_beginn'&&w.sleepHours==null,J(w));
+  w=run(-12,13);ck('Offene Nacht N3: Vorabend nachgeladen, die ganze Nacht ist wieder da',good(w),J(w));
+  fresh();run(-12,3.283);w=run(3.283,13);const b=J(w);ck('Offene Nacht N4: nur Daten nach 3:17, kein falscher Ruhepuls und keine ganze Nacht',w._slNote==='luecke_ende'&&w.sleepHours==null&&w._slPartH>0&&w.rhr==null&&w.hrvMs==null&&Math.abs(hr(w._slCut.e)-3.28)<0.1,b);
+  w=run(3.283,13);ck('Offene Nacht N5: zweiter Durchgang ändert nichts',J(w)===b,[b,J(w)].join(' / '));
+  w=run(-12,13);ck('Offene Nacht N6: danach nachgeladen, ganze Nacht wieder da',good(w)&&w.rhr>0,J(w));
+  const v=J(w);w=run(0,13);ck('Offene Nacht N7: fertige Nacht wird durch weniger Daten nicht ersetzt',J(Object.assign({},w,{_skipN:undefined}))===J(Object.assign({},JSON.parse(JSON.stringify(w)),{_skipN:undefined}))&&good(w),v+' / '+J(w));
+  fresh();run(-12,3.283);S.days[kk].sleep=Object.assign({},S.days[kk].sleep,{hours:9.5});w=run(3.283,13);ck('Offene Nacht N8: selbst eingetragene Schlafzeit bleibt',S.days[kk].sleep.hours===9.5,JSON.stringify(S.days[kk].sleep));
 }
 function _ptS1Tests(ck,kk,J){
   // Ein Block: slp = genau der Hauptschlaf, Ruhepuls nach Zeit = nach Index (keine Luecke)
@@ -18337,6 +18400,10 @@ function _atlasIdle(){
 function _atlasTryReload(){if(!window._atlasStale)return;clearTimeout(_atlasRT);
   if(_atlasIdle()){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}location.reload();return;}
   _atlasRT=setTimeout(_atlasTryReload,15000);}
+/* Zusaetzlich zur Nummer: Aenderungszeit der ausgelieferten Datei gegen die der geladenen (01.12.). So kommt ein Update
+   auch an, wenn die Nummer vergessen wurde. Hoechstens EIN Neuladen je Dateistand (sonst Schleife bei altem Cache). */
+function _atlasNewer(lm){const a=Date.parse(lm||''),b=Date.parse(document.lastModified||'');if(!(a>0)||!(b>0)||a<=b+60000)return false;
+  try{const k='atlas_lm';if(localStorage.getItem(k)===String(a))return false;localStorage.setItem(k,String(a));}catch(e){return false;}return true;}
 async function atlasCheckUpdate(){
   // Auch in der iPhone-App: sie laedt die Seite von GitHub (https), nicht mehr eingebaut
   if(!/^https?:$/.test(location.protocol))return;
@@ -18345,7 +18412,7 @@ async function atlasCheckUpdate(){
     while(t.length<20000){const x=await rd.read();if(x.done)break;t+=dec.decode(x.value,{stream:true});if(/name="atlas-build"/.test(t)&&/<\/head>|<body/.test(t))break;}
     try{rd.cancel();}catch(e){}
     const m=/<meta name="atlas-build" content="([^"]+)"/.exec(t);
-    if(m&&m[1]!==APP_BUILD){window._atlasStale=m[1];_atlasTryReload();}
+    if(m&&(m[1]!==APP_BUILD||_atlasNewer(r.headers.get('last-modified')))){window._atlasStale=m[1];_atlasTryReload();}
   }catch(e){}
 }
 window.atlasCheckUpdate=atlasCheckUpdate;
