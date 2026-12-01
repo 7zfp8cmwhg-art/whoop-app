@@ -98,7 +98,7 @@ body.dark .amark{filter:invert(1)}
 .vi-dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:0 0 auto}
 /* ===== Herz, Stack, Labor (30.11.): Abstaende 4/8/12/16/24/32, eine Karte je Aufgabe, keine Karte in der Karte ===== */
 .hx-sec{margin:32px 4px 12px}.hx-sec h3,.hx-h{font:650 18px/1.25 var(--sans);letter-spacing:-.015em;margin:0;text-wrap:balance}.hx-sec p{margin:6px 0 0;font-size:14px;line-height:1.5;color:var(--mut);max-width:65ch}
-.hx-gap{height:24px}
+.hx-gap{height:24px}.hx-rej{font-size:14px;line-height:1.5;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}.hx-rej p{margin:4px 0 12px;color:var(--mut)}
 .hx-now{padding:16px}.hx-nowrow{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:16px}.hx-heart svg{width:76px;height:76px}
 .hx-pulse{min-width:0;display:flex;flex-direction:column;gap:4px}.hx-pulse b{font:650 38px/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .hx-mini{margin:0;display:grid;gap:12px}.hx-mini div{display:grid;grid-template-columns:auto auto;column-gap:10px;align-items:baseline;justify-content:end}.hx-mini dt{font-size:12px;color:var(--mut)}.hx-mini dd{margin:0;font:650 18px/1 var(--sans);font-variant-numeric:tabular-nums;text-align:right}.hx-mini span{grid-column:1/-1;font-size:11.5px;color:var(--mut);text-align:right}
@@ -7168,7 +7168,7 @@ function hxVerdict(H){const c=HX_LVL[H.head[1]]||HX_LVL[0],miss=H.cov.filter(x=>
     ${miss.length?`<details class="hx-more" ${_hxOpen.has('cov')?'open':''} ontoggle="hxTog('cov',this.open)"><summary>Noch nicht bewertbar (${miss.length})</summary>${miss.map(x=>`<div class="hx-kv"><span>${x[0]}</span><span class="mut">${escapeHtml(x[2])}</span></div>`).join('')}</details>`:''}</section>`;}
 function hxNightHtml(H){const w=H.nk?_vitW(H.nk):{},hm=x=>x==null?'–':String(Math.floor(x)).padStart(2,'0')+':'+String(Math.round((x%1)*60)%60).padStart(2,'0');
   const tg={rhr:'Optimum 40–45',hrvMs:(hxGoals().find(g=>g.id==='z_hrv')||{}).opt||'',spo2:'ab 95 %',bp:'Optimum 90–109/60–69'};
-  return hxSec(H.fresh||!H.nk?'Letzte Nacht und Werte im Verhältnis':'Nacht zum '+_hxD(H.nk)+' und Werte im Verhältnis',escapeHtml(H.rel.txt))+`<section class="panel">
+  return hxSec(H.fresh||!H.nk?'Letzte Nacht und Werte im Verhältnis':'Nacht zum '+_hxD(H.nk)+' und Werte im Verhältnis',escapeHtml(H.rel.txt))+`<section class="panel">${slpRejHtml(todayStr())}
     ${H.nk?`<button class="hx-sleep" onclick="openTrend('sleepHours')"><span><b>${w.sleepHours!=null?fmtH(w.sleepHours):'–'}</b> Schlaf</span><span class="mut">${hm(w.bedHour)} bis ${hm(w.wakeHour)}${w.slWakes!=null?' · '+w.slWakes+'× wach':''}</span></button>`:`<p class="sm mut" style="margin:0 0 12px">Für die letzten 3 Tage fehlt eine ausgewertete Nacht.</p>`}
     <div class="hx-axis" aria-hidden="true"><span>tiefer</span><span>dein Normalbereich</span><span>höher</span></div>
     ${H.rel.rows.map(r=>{const bad=r.off&&(r.z>0?1:-1)===r.bad,val=r.v==null?'–':r.f==='bp'?Math.round(r.v)+(r.dia?'/'+Math.round(r.dia):''):_hxR(r.v,r.d)+' '+r.u,x=r.z==null?null:clamp(50+r.z*14,4,96);
@@ -13466,7 +13466,7 @@ function wTrainLoad(ep,dd,hm,rhr){
 const W_NIGHT_F=['sleepHours','sleepEff','bedHour','wakeHour','rhr','hrvMs','sdnnMs','respRate','slDeep','slRem','slLight','slAwake','slLatency','slWakes','hyp','hyp0',
   '_slDiag','_rhrMethod','_rhrNote','_hrvNote','_hrvRawBad','_hrvWin','_hrvRej','_hrvMode','_hrvRaw','_hrvMethod','_hrvConf','_hrvClean','_hrvFixed','_acf1',
   '_stageConf','_stageEst','_lfhfCov','_respSrc','_respSpread','_slNote','_slCut','_slPartH','_slPartDrop','_hrvNoiseF','_earlyLoad',
-  '_hrvCfD','_hrvAllUnw','_hrvDeep','_hrvLastSws','_hrvFixedPct','_hrvValidMin','blocks','slMeasH','sleepCover','slMicro','hrvLn','_hrvV','_hrvOldMs','_hrvPrelim'];
+  '_hrvCfD','_hrvAllUnw','_hrvDeep','_hrvLastSws','_hrvFixedPct','_hrvValidMin','blocks','slMeasH','sleepCover','slMicro','hrvLn','_hrvV','_hrvOldMs','_hrvPrelim','_slRej'];
 const W_DAY_F=['_moveIdx','_moveCov','kcalBand','_kcalCov','zMin','z13Min','z45Min','trimpDay','z2BoutMin','bandWorkouts','_hrMaxUsed','naps','napMin','stress','heat','hrMaxDay'];
 /* ===== TAGESSTRESS (0-3) UND SAUNA =====
    Tagesstress: siehe wDayStress (Zusatzpuls nach Bewegung/Verdauung, Skala 0-3).
@@ -13683,6 +13683,47 @@ function wDayStress(ep,dd,dayKey,rhr,hm,wakeT,sleepIv,nep){
 // (nach dem Wechsel 4.0 -> MG bleiben alte Tage 4.0-Tage)
 function _wDayGen(k,def){const g=num(((S.days[k]||{}).whoop||{})._gen);return g===4||g===5?g:def;}
 function wFinalizeDay(agg,dayKey,gen){const _t0=performance.now();try{return wFinalizeDay0(agg,dayKey,gen);}finally{_perfAdd('finalize',performance.now()-_t0);}}
+/* WACH STATT SCHLAF (30.11., echter Fall): Band erst morgens angelegt, ruhig gesessen 7:54-11:09. Ohne Nachtdaten
+   als Vergleich galt das als Schlaf (Ruhepuls 79). Das Band selbst meldete dort 0 % Schlaf, in der echten Nacht
+   29.11. dagegen 89 % (bs 2). Regel je Block: meldet das Band fuer < 10 % Schlaf (mind. 30 min und halbe Abdeckung),
+   zaehlt er nicht, WENN das Signal schon in einer echten Nacht gestimmt hat (>= 50 % bei >= 2,5 h) ODER der Puls
+   >= 8 ueber dem eigenen Ruhepuls liegt. Ohne Band-Zustand: nur bei Beginn 6-20 Uhr UND Puls >= 15 darueber
+   (Naechte mit Fieber oder Alkohol bleiben). Grenzen: eigene, belegt durch bisher 2 echte Faelle.
+   S.slKeep[Tag] = "War doch Schlaf" vom Nutzer, gilt immer zuerst. */
+function _wBsProven(){return memo('bsProven',()=>Object.keys(S.days||{}).some(k=>{const w=(S.days[k]||{}).whoop,b=w&&w._src==='band'&&num(w._gen)===5&&w._slDiag&&w._slDiag.bs;return !!(b&&b.n>=300&&b.sl2>=0.5);}));}
+function _wRefRhr(k){let b=null;try{b=wBaseline('rhr',k,30);}catch(e){}if(b&&b.med>0)return b.med;
+  const L=[];for(let i=1;i<=30;i++){const d=dayDate(k);d.setDate(d.getDate()-i);const w=(S.days[todayStr(d)]||{}).whoop;if(w&&w._src==='band'&&num(w.rhr)>0&&!_wPartNight(w)&&!_wFalseSleep(w))L.push(num(w.rhr));}
+  return L.length>=2?_med(L):null;}
+function _wAwakeBlock(E,k){if((S.slKeep||{})[k]||!E||!E.length)return null;
+  const h=E.filter(e=>e.hr>0).map(e=>e.hr),hr=h.length?Math.round(_med(h)):null,ref=_wRefRhr(k),B=E.filter(e=>e.bs!=null),r=why=>({t0:E[0].t,t1:E[E.length-1].t+30,why,hr,ref:ref!=null?Math.round(ref):null,s2:B.length?Math.round(B.filter(e=>e.bs===2).length/B.length*100)/100:null});
+  if(B.length>=60&&B.length>=E.length*0.5){if(B.filter(e=>e.bs===2).length>=B.length*0.1)return null;return _wBsProven()||(ref!=null&&hr!=null&&hr>=ref+8)?r('band'):null;}
+  const st=new Date(E[0].t*1000).getHours();return ref!=null&&hr!=null&&hr>=ref+15&&st>=6&&st<20?r('puls'):null;}
+// Bestes Schlaffenster, das kein Wachblock ist. Abgelehnte Bloecke fallen weg, damit ein echter Schlaf davor gefunden wird.
+function _wTrueSleep(nep,k){const rej=[];let pool=nep,sl={ok:false};
+  for(let q=0;q<4;q++){sl=wSleepWindow(pool);if(!sl.ok)break;const a=sl.v.startT,b=sl.v.endT,x=_wAwakeBlock(pool.filter(e=>e.t>=a&&e.t<=b),k);if(!x)break;
+    rej.push(x);pool=pool.filter(e=>e.t<a||e.t>b);sl={ok:false};}
+  if(sl.ok&&sl.v.cands)sl.v.cands=sl.v.cands.filter(c=>!_wAwakeBlock(nep.filter(e=>e.t>=c.t0&&e.t<c.t1),k));
+  return {sleep:sl,rej};}
+// Gespeicherte Nacht, die nach derselben Regel kein Schlaf war (geht auch ohne Rohdaten)
+function _wFalseSleep(w){const g=w&&w._src==='band'&&w._slDiag,b=g&&g.bs;if(!b||!(num(g.off)>0)||b.sl2==null||b.n<60||b.n<num(g.ep)*0.5||b.sl2>=0.1)return false;
+  const k=todayStr(new Date(num(g.off)*1000));if((S.slKeep||{})[k])return false;if(_wBsProven())return true;
+  let ref=null;try{const x=wBaseline('rhr',k,30);ref=x&&x.med;}catch(e){}return !!(ref&&num(w.rhr)>=ref+8);}
+/* Aufraeumen ohne Rohdaten: alles loeschen, was aus dem falschen Schlaf kam. Eigene Eintraege (dd.sleep.hours, die
+   nicht vom Band stammen) bleiben. Ergebnis wird als neuere Rechnung markiert, damit der Abgleich es nicht zurueckholt. */
+function _wFixFalseSleep(){const keys=Object.keys(S.days||{}).filter(k=>_wFalseSleep((S.days[k]||{}).whoop)).sort();
+  keys.forEach(k=>{const dd=S.days[k],w=dd.whoop,g=w._slDiag,now=Date.now(),rej={t0:num(g.on)||num(g.w0),t1:num(g.off),why:'band',hr:num(w.rhr)||null,ref:null,s2:g.bs.sl2};
+    W_NIGHT_F.concat(['skinTemp','spo2','spo2Min','spo2N','naps','napMin']).forEach(f=>{delete w[f];});
+    if(dd.sleep&&dd.sleep._band_hours!=null&&num(dd.sleep.hours)===num(dd.sleep._band_hours)){delete dd.sleep.hours;delete dd.sleep._band_hours;}
+    w._slNote='kein_schlaf';w._slRej=[rej];w._ftN=now;w._ftD=now;w._ft=now;});
+  if(keys.length){bumpVer();wDeriveFrom(keys[0]);try{wUpdateVo2max();}catch(e){}_wBleLog('Kein Schlaf laut Band, entfernt: '+keys.join(', '));}
+  return keys.length;}
+// "War doch Schlaf": Entscheidung merken und, solange Rohdaten da sind (3 Tage), neu rechnen
+window.slpKeep=async k=>{if(!confirm('Diese Zeit doch als Schlaf zählen? Dann nutzt Atlas sie auch für Ruhepuls, HRV und Erholung.'))return;
+  S.slKeep=Object.assign({},S.slKeep,{[k]:1});const w=(S.days[k]||{}).whoop||{};delete w._nSig;let ok=false;
+  try{const st=await _wEpDb.load();if(st.has(k)){const agg=new WDayAgg(null,st);agg.touched.add(k);wFinalizeDay(agg,k,_wDayGen(k,wbleCfg().gen||5));wDeriveFrom(k);ok=((S.days[k]||{}).whoop||{}).sleepEff!=null;}}catch(e){}
+  save();render();flash(ok?'Als Schlaf gezählt':'Gemerkt. Die Rohdaten reichen nicht zum Neuberechnen.');};
+function slpRejHtml(k){const L=((_vitW(k)._slRej)||[]);if(!L.length||(S.slKeep||{})[k])return '';const t=x=>new Date(x*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+  return `<div class="hx-rej"><b>Nicht als Schlaf gezählt: ${L.map(x=>t(x.t0)+' bis '+t(x.t1)).join(', ')} Uhr</b><p>${L.some(x=>x.why==='band')?'Das Band hat dort fast keinen Schlaf erkannt.':'Dein Puls war dafür zu hoch.'}</p><button class="ghost sm" onclick="slpKeep('${k}')">War doch Schlaf</button></div>`;}
 function wFinalizeDay0(agg,dayKey,gen){
   if(window._atlasStale)return {key:dayKey,written:0,note:'neue App-Version — wird neu geladen'};
   const ep=agg.epochsFor(dayKey);
@@ -13731,8 +13772,9 @@ function wFinalizeDay0(agg,dayKey,gen){
   // Ruhe 30 min vor (dir -1) bzw. ab (dir 1) t: >= 30 Epochen, < 30 % aktiv, Puls nicht ueber Fensterpuls + 10
   let hrW=null;const _rest=(t,dir)=>{const r=nep.filter(e=>dir<0?e.t<t&&e.t>=t-1800:e.t>=t&&e.t<t+1800);if(r.length<30)return false;
     const h=_med(r.map(e=>e.hr).filter(x=>x>0));return r.filter(_act).length<r.length*0.3&&(hrW==null||h==null||h<=hrW+10);};
+  let slRej=[];
   if(doNight){
-    sleep=wSleepWindow(nep);
+    {const q=_wTrueSleep(nep,dayKey);sleep=q.sleep;slRej=q.rej;}
     /* NACHT UNVOLLSTAENDIG: ein Loch ohne Epochen >= 30 min, das bis ~15 min
        vor dem Ruhefenster reicht (oder ~15 min nach ihm beginnt), oder die
        Daten setzen erst ~15 min vor dem Fenster ein, obwohl der Zeitraum
@@ -13825,6 +13867,8 @@ function wFinalizeDay0(agg,dayKey,gen){
     // Uebergang HRV-Methode 2 (plan-review 7): alter Wert bleibt als _hrvOldMs (fuer delta)
     _oldHrv=w0._hrvV===WHRV_VER?(w0._hrvOldMs!=null?num(w0._hrvOldMs):null):(w0.hrvMs!=null?num(w0.hrvMs):null);
     const keepDiag=w0._slDiag;W_NIGHT_F.forEach(f=>{delete w0[f];});if(sleep.ok)w0._slDiag=keepDiag;
+    if(slRej.length)w0._slRej=slRej;
+    if(!sleep.ok&&slRej.length){['skinTemp','spo2','spo2Min','spo2N','naps','napMin'].forEach(f=>{delete w0[f];});}   // kamen aus dem falschen Schlaf
     // Schlafdauer, Effizienz, Bett-/Aufwachzeit und Bruecke NUR mit Phasen:
     // ein Fenster ohne Phasen-Ergebnis erfindet sonst eine Nacht
     const part=cutS!=null||cutE!=null||holes.length>0;
@@ -14654,7 +14698,7 @@ const WALGO_VER=24;
 /* Nacht mit der aktuellen Rechnung gerechnet (ohne WALGO_VER-Sprung, plan-review 7):
    Schlafpuls-Grafik da, keine alte HRV-Regel, Schlaf-Version 3, Diagnose (bs) vorhanden.
    Fehlt etwas, rechnet wFinalizeDay/wHealNights die Nacht mit den Rohdaten einmal neu. */
-function _wNightCur(w){return !!(w&&w._slDiag&&('hrs' in w._slDiag)&&('bs' in w._slDiag)&&w._hrvMode!=='2. Haelfte'&&w._swV===3&&w._hrvV===WHRV_VER);}
+function _wNightCur(w){return !!(w&&w._slDiag&&('hrs' in w._slDiag)&&('bs' in w._slDiag)&&w._hrvMode!=='2. Haelfte'&&w._swV===3&&w._hrvV===WHRV_VER&&!_wFalseSleep(w));}
 /* HRV-Methode (plan-hrv 7, plan-review 7): 2 = Fenster in ln, Mindestdaten, kein Rueckfall.
    Ersetzt einen WALGO_VER-Sprung: jede Nacht mit Rohdaten rechnet einmal neu, _avN bleibt 24. */
 const WHRV_VER=2;
@@ -14685,7 +14729,9 @@ function wRepairOld(){let n=0;
    bei ihrer Rechnung (8.10.: gerechnet mit Daten bis 03:24, spaeter kam die
    Nacht bis 12 Uhr nach), wird sie neu gerechnet. Unabhaengig davon, wie die
    halbe Rechnung entstand (Notbremse, Abbruch, anderes Geraet). */
-async function wHealNights(){
+// zuerst mit Rohdaten neu rechnen, dann uebrige falsche Naechte ohne Rohdaten aufraeumen
+async function wHealNights(){if(window._atlasStale||WBLE.drain)return 0;let n=0;try{n=await _wHealNights0();}catch(e){}return n+_wFixFalseSleep();}
+async function _wHealNights0(){
   if(window._atlasStale||WBLE.drain)return 0;   // nicht mitten im Lesen
   const stored=await _wEpDb.load();const keys=Array.from(stored.keys()).sort();if(!keys.length)return 0;
   const agg=new WDayAgg(null,stored),gen=wbleCfg().gen||4,todo=[];
@@ -14772,13 +14818,13 @@ function wNightDiagTxt(k){const w=((S.days[k]||{}).whoop)||{};if(w._src!=='band'
   const g=Object.assign({},w._slDiag||{});const hrs=g.hrs;delete g.hrs;
   const hv={hrvMs:w.hrvMs,methode:w._hrvMethod,fenster:w._hrvWin,verworfen:w._hrvRej,ungewichtet:w._hrvAllUnw,tief:w._hrvDeep,letzteTief:w._hrvLastSws,
     korrigiertPct:w._hrvFixedPct,gueltigMin:w._hrvValidMin,cleanFraction:w._hrvCfD,acf1:w._acf1,note:w._hrvNote};
-  return k+' Schlaf: '+JSON.stringify(g)+'\n'+k+' Phasen: '+(w.hyp||'–')+(hrs?'\n'+k+' Puls 2-min: '+hrs:'')+'\n'+k+' HRV: '+JSON.stringify(hv);}
+  return k+' Schlaf: '+JSON.stringify(g)+(w._slRej?' · nicht als Schlaf gezählt: '+JSON.stringify(w._slRej):'')+'\n'+k+' Phasen: '+(w.hyp||'–')+(hrs?'\n'+k+' Puls 2-min: '+hrs:'')+'\n'+k+' HRV: '+JSON.stringify(hv);}
 function wSystemCheck(){const today=todayStr(),y=(()=>{const d=new Date();d.setDate(d.getDate()-1);return todayStr(d);})();
   const W=k=>((S.days[k]||{}).whoop)||{},w=W(today),wy=W(y),cfg=wbleCfg(),g5=num(cfg.gen)===5,out=[];
   const add=(n,ok,v,why)=>out.push({n,ok:!!ok,v:ok?String(v):'',why:ok?'':why});
   const age=cfg.lastSync?Math.round((Date.now()-num(cfg.lastSync))/60000):null;
   add('Band-Abgleich',age!=null&&age<90,(g5?'MG':'4.0')+' · vor '+age+' min',age==null?'noch nie abgeglichen':'letzter Abgleich vor '+age+' min');
-  add('Schlaf',w.sleepHours!=null,fmtH(w.sleepHours||0)+(w.bedHour!=null?' · '+fmtDe(Math.round(w.bedHour*10)/10)+'–'+fmtDe(Math.round(w.wakeHour*10)/10)+' Uhr':''),w._slNote?'Hinweis: '+w._slNote:'keine Nacht erkannt (genug Banddaten?)');
+  add('Schlaf',w.sleepHours!=null,fmtH(w.sleepHours||0)+(w.bedHour!=null?' · '+fmtDe(Math.round(w.bedHour*10)/10)+'–'+fmtDe(Math.round(w.wakeHour*10)/10)+' Uhr':''),w._slRej&&w._slNote==='kein_schlaf'?'kein Schlaf: Das Band war nachts nicht an oder hat keinen Schlaf erkannt':w._slNote?'Hinweis: '+w._slNote:'keine Nacht erkannt (genug Banddaten?)');
   add('Schlafphasen',w.slDeep!=null&&w.slRem!=null,'Tief '+fmtH(w.slDeep||0)+' · REM '+fmtH(w.slRem||0),'keine Phasen berechnet');
   add('Erholung',w.recoveryScore!=null,w.recoveryScore+' %',w._recCal!=null?'Kalibrierung: '+w._recCal:'nicht berechnet');
   add('HRV',w.hrvMs!=null,fmtDe(w.hrvMs)+' ms'+(w._hrvMethod?' ('+_hrvMethLabel(w._hrvMethod)+')':'')+(w._hrvPrelim?' · vorläufig (< 120 min sauber)':''),w._hrvNote==='zu_wenig_saubere_daten'?'zu wenig saubere Schlagabstände ('+num(w._hrvValidMin)+' min, nötig 60)':w._hrvNote||'keine Schlagabstände in der Nacht');
@@ -15611,6 +15657,26 @@ function _ptSleep16(ck,kk,J){
   // I55: bs = 2 durchgehend, aber 5 min aktiv wach → Wach bleibt; Diagnose zaehlt die Uebereinstimmung
   {const r=_ptNight(kk,[[-0.5,3,'sl',54,2],[3,3+5/60,'wa',78,2],[3+5/60,6.5,'sl',54,2]]),w=r.w,g=w._slDiag||{};
    ck('Plan 16 Schlaf I55: Band sagt Schlaf, Atlas sieht aktiv wach → Wach bleibt, Übereinstimmung gezählt',num(w.slAwake)*60>=4&&g.bs&&g.bs.wk01===0&&g.bs.sl2>=0.95,J(w)+' bs '+JSON.stringify(g.bs));}
+  /* 30.11.2026, echter Fall: Band erst um 7:54 angelegt, ruhig wach bis 11:34, Band meldet 0 % Schlaf */
+  {const sk=S.slKeep,prev=(h)=>{S.days={};S.slKeep={};[1,2,3].forEach(i=>{const d=dayDate(kk);d.setDate(d.getDate()-i);S.days[todayStr(d)]=Object.assign(defDay(),{whoop:{_src:'band',_gen:5,_av:WALGO_VER,_avN:WALGO_VER,rhr:62,hrvMs:44,_slDiag:h&&i===1?{on:1,off:2,ep:1014,bs:{n:997,sl2:0.89,wk01:0,nW:66}}:{}}});});bumpVer();},
+     K={keep:true,gen:5,to:22},day=[[-12,7.4,'gap'],[7.4,7.9,'wa',100,0],[7.9,11.57,'sl',84,0],[11.57,22,'wa',100,0]],none=w=>w.sleepHours==null&&w._slPartH==null&&w.rhr==null&&w.hrvMs==null&&w.skinTemp==null&&w.hyp==null&&!(w.naps&&w.naps.length)&&w._slNote==='kein_schlaf';
+   try{
+   prev(true);let w=_ptNight(kk,day,K).w;ck('Wach statt Schlaf W1: Band morgens angelegt, 0 % Band-Schlaf → kein Schlaf, kein Ruhepuls, kein Nickerchen',none(w)&&w._slRej&&w._slRej[0].why==='band'&&w._slRej[0].s2===0&&!num((S.days[kk].sleep||{}).hours),J(w)+JSON.stringify(w._slRej)+' rhr '+w.rhr);
+   prev(false);w=_ptNight(kk,day,K).w;ck('Wach statt Schlaf W2: ohne bewährtes Signal entscheidet der hohe Puls (84 statt 62)',none(w),J(w)+' rhr '+w.rhr);
+   prev(false);w=_ptNight(kk,[[-12,7.9,'gap'],[7.9,11.57,'sl',56,0]],K).w;ck('Wach statt Schlaf W3: Signal nicht bewährt und Puls niedrig → Schlaf bleibt (kein Löschen auf Verdacht)',!w._slRej&&w.sleepEff!=null,J(w)+JSON.stringify(w._slRej));
+   prev(true);w=_ptNight(kk,[[-0.5,6.5,'sl',54,2]],K).w;ck('Wach statt Schlaf W4: echte Nacht mit Band-Schlaf bleibt',!w._slRej&&Math.abs(w.sleepHours-7)<=0.15&&w.rhr>0,J(w));
+   prev(true);w=_ptNight(kk,[[-12,-0.5,'wa',100],[-0.5,6.5,'sl',80,2],[6.5,22,'wa',100]],K).w;ck('Wach statt Schlaf W5: Fieber oder Alkohol (Puls 80, Band meldet Schlaf) bleibt Schlaf',!w._slRej&&Math.abs(w.sleepHours-7)<=0.15,J(w));
+   prev(true);w=_ptNight(kk,[[-12,-0.5,'wa',100],[-0.5,6.5,'sl',80],[6.5,22,'wa',100]],K).w;ck('Wach statt Schlaf W6: ohne Band-Signal bleibt eine Nacht mit hohem Puls erhalten',!w._slRej&&w.sleepHours!=null,J(w)+JSON.stringify(w._slRej));
+   prev(true);w=_ptNight(kk,[[-12,7.9,'gap'],[7.9,11.57,'sl',84]],K).w;ck('Wach statt Schlaf W7: ohne Band-Signal, tagsüber, Puls +22 → kein Schlaf',none(w)&&w._slRej[0].why==='puls',J(w)+JSON.stringify(w._slRej));
+   prev(true);w=_ptNight(kk,[[3,5,'sl',54,2],[7.5,11.9,'sl',74,0]],K).w;ck('Wach statt Schlaf W8: kurzer echter Schlaf 3–5 Uhr bleibt, längere Wachzeit danach fällt weg',w._slRej&&w._slDiag&&w._slDiag.off<=dayDate(kk).getTime()/1000+5.2*3600&&!(w.blocks||[]).some(b=>b[0]>dayDate(kk).getTime()/1000+7*3600),J(w)+JSON.stringify([w._slRej,w._slDiag&&w._slDiag.off]));
+   prev(true);w=_ptNight(kk,[[8,14,'sl',55,2]],Object.assign({},K,{from:-12})).w;ck('Wach statt Schlaf W9: echter Schlaf am Tag (Nachtschicht) bleibt',!w._slRej&&(w.sleepHours!=null||w._slPartH!=null),J(w));
+   prev(true);S.slKeep={[kk]:1};w=_ptNight(kk,day,K).w;ck('Wach statt Schlaf W10: „War doch Schlaf“ gilt zuerst',!w._slRej&&w.sleepEff!=null,J(w));S.slKeep={};
+   // gespeicherter Fehler ohne Rohdaten: genau die Werte aus der Diagnose vom 30.11.
+   prev(true);S.days[kk]=Object.assign(defDay(),{whoop:{_src:'band',_gen:5,_av:WALGO_VER,_avN:WALGO_VER,rhr:79,skinTemp:31.2,_slPartH:1.73,slDeep:.43,slRem:.08,hyp:'l7d30',naps:[{min:30}],napMin:30,trimpDay:12,_slDiag:{w0:1,on:Math.floor(dayDate(kk).getTime()/1000)+28440,off:Math.floor(dayDate(kk).getTime()/1000)+40140,ep:442,bs:{n:391,sl2:0,wk01:1,nW:182}}},sleep:{hours:1.7,_band_hours:1.7,quality:0}});bumpVer();
+   {const y=dayDate(kk);y.setDate(y.getDate()-1);const yk=todayStr(y),b=JSON.stringify(S.days[yk].whoop.rhr)+S.days[yk].whoop._slDiag.bs.sl2,n=_wFixFalseSleep(),q=S.days[kk].whoop,n2=_wFixFalseSleep();
+    ck('Wach statt Schlaf W11: gespeicherter Fehler (30.11.) wird ohne Rohdaten bereinigt, echte Nacht und Belastung bleiben',n===1&&n2===0&&q.rhr==null&&q.skinTemp==null&&q._slPartH==null&&q.hyp==null&&q.naps==null&&q.recoveryScore==null&&q.trimpDay===12&&S.days[kk].sleep.hours==null&&b===JSON.stringify(S.days[yk].whoop.rhr)+S.days[yk].whoop._slDiag.bs.sl2,JSON.stringify([n,n2,q,S.days[kk].sleep]));}
+   prev(true);S.days[kk]=Object.assign(defDay(),{whoop:{_src:'band',_gen:5,rhr:79,_slDiag:{on:1,off:Math.floor(dayDate(kk).getTime()/1000)+40140,ep:442,bs:{n:391,sl2:0}}},sleep:{hours:6,_band_hours:1.7}});bumpVer();_wFixFalseSleep();ck('Wach statt Schlaf W12: selbst eingetragene Schlafzeit bleibt',S.days[kk].sleep.hours===6,JSON.stringify(S.days[kk].sleep));
+   }finally{if(sk)S.slKeep=sk;else delete S.slKeep;}}
 }
 function _ptS1Tests(ck,kk,J){
   // Ein Block: slp = genau der Hauptschlaf, Ruhepuls nach Zeit = nach Index (keine Luecke)
