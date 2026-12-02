@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="atlas-build" content="100-2026-12-02c">
+<meta name="atlas-build" content="101-2026-12-02d">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -7205,6 +7205,13 @@ function hxVerdict(H){const c=HX_LVL[H.head[1]]||HX_LVL[0],miss=H.cov.filter(x=>
 /* S5 (02.12.): Angaben zur Nacht (eingeschlafen, aufgewacht, Werte der WHOOP-App). Sie aendern NIE einen Wert;
    sie sind Pruef-Faelle fuer jede neue Regel (wLabCheck, Diagnose). Sonst glichen sich die Werte unbemerkt der
    Erwartung an (Kritik-Runde). */
+/* 02.12.: Einordnung gegen den frueheren WHOOP-Export (nur Anzeige, aendert nichts; andere Rechnung als Atlas).
+   Meist = 10.-90. Perzentil aller Export-Naechte, dazu der Median im selben Kalendermonat (Jahreszeit). */
+function _whoopRangeTxt(f,k,d,u){if(['rhr','hrvMs','respRate'].indexOf(f)<0)return '';const all=[],mon=[],m=k?k.slice(5,7):null;
+  Object.keys(S.days||{}).forEach(x=>{const w=(S.days[x]||{}).whoop;if(!w||w._src!=='whoop')return;const v=num(w[f]);if(!(v>0))return;all.push(v);if(m&&x.slice(5,7)===m)mon.push(v);});
+  if(all.length<30)return '';all.sort((a,b)=>a-b);const p=q=>all[Math.min(all.length-1,Math.floor(q*all.length))],mn=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'][num(m)-1];
+  const a=_hxR(p(0.1),d),b=_hxR(p(0.9),d);
+  return `<div class="xs mut">Früher mit WHOOP: meist ${a===b?a:a+'–'+b} ${u}${mon.length>=8?`, im ${mn} ${_hxR(_med(mon),d)}`:''}.${f==='rhr'?' WHOOP rechnet etwas anders.':''}</div>`;}
 function nightLabHtml(k){const L=((S.days[k]||{}).nightLab)||{},v=x=>x==null?'':escapeHtml(String(x));
   return `<details class="hx-more" style="margin-bottom:14px" ${_hxOpen.has('lab')?'open':''} ontoggle="hxTog('lab',this.open)"><summary>${L.at?'Deine Angaben zur Nacht gespeichert':'Stimmt die Nacht? Angaben eintragen'}</summary>
     <p class="xs mut" style="margin:6px 0 10px;line-height:1.5">Atlas ändert dadurch keinen Wert. Die Angaben prüfen jede neue Regel.</p>
@@ -7232,7 +7239,7 @@ function hxNightHtml(H){const w=H.nk?_vitW(H.nk):{},hm=x=>x==null?'–':String(M
     <div class="hx-axis" aria-hidden="true"><span>tiefer</span><span>dein Normalbereich</span><span>höher</span></div>
     ${H.rel.rows.map(r=>{const bad=r.off&&(r.z>0?1:-1)===r.bad,val=r.v==null?'–':r.f==='bp'?Math.round(r.v)+(r.dia?'/'+Math.round(r.dia):''):_hxR(r.v,r.d)+' '+r.u,x=r.z==null?null:clamp(50+r.z*14,4,96);
       return `<div class="hx-rel"><div class="between"><span>${r.n}</span><span><b>${val}</b>${!tg[r.f]&&r.med!=null?` <span class="xs mut">dein Normalwert ${_hxR(r.med,r.d)}</span>`:''}${tg[r.f]?` <span class="xs mut">${r.f==='hrvMs'?'Optimum ':''}${tg[r.f]}</span>`:''}</span></div>
-        <div class="hx-track" role="img" aria-label="${r.n}: ${r.z==null?'kein Normalwert':Math.abs(r.z)<2?'keine deutliche Abweichung':r.z>0?'höher als normal':'tiefer als normal'}"><i></i>${x!=null?`<b style="left:${x.toFixed(1)}%;background:${bad?'var(--amber)':'var(--txt)'};${r.f==='bp'&&!r.same?'opacity:.35':''}"></b>`:''}</div>
+        <div class="hx-track" role="img" aria-label="${r.n}: ${r.z==null?'kein Normalwert':Math.abs(r.z)<2?'keine deutliche Abweichung':r.z>0?'höher als normal':'tiefer als normal'}"><i></i>${x!=null?`<b style="left:${x.toFixed(1)}%;background:${bad?'var(--amber)':'var(--txt)'};${r.f==='bp'&&!r.same?'opacity:.35':''}"></b>`:''}</div>${_whoopRangeTxt(r.f,H.nk,r.d,r.u)}
         ${r.v==null||r.z==null||(r.f==='bp'&&!r.same)?`<div class="xs mut">${r.v==null?(r.f==='bp'?'Trag unten deinen Blutdruck ein.':'Kein Wert aus dieser Nacht.'):r.f==='bp'&&!r.same?'Vom '+_hxD(r.date)+'. Zählt nicht mit, weil er nicht zur Nacht passt.':'Dein Normalwert entsteht noch.'}</div>`:''}</div>`;}).join('')}</section>`;}
 function hxRhythmHtml(H){const L=ecgAll(30).slice(0,5),last=H.ecg.last;
   return hxSec('Rhythmus und EKG','Die Nacht zeigt mehrere Stunden, das EKG 30 Sekunden.')+vitRhythm()+`<section class="panel"><div class="between"><h3 class="hx-h">EKG</h3><span class="sm mut">${last?'Zuletzt gültig: '+_hxD(last.k):'Noch kein gültiges EKG'}</span></div>
