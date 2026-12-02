@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="atlas-build" content="97-2026-12-01a">
+<meta name="atlas-build" content="98-2026-12-02a">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4599,20 +4599,20 @@ function slpGapHtml(k){const w=_vitW(k),t=x=>new Date(x*1000).toLocaleTimeString
 window.openEcg=async function(){
   const cfg=wbleCfg();if(num(cfg.gen)!==5){flash('EKG gibt es nur beim WHOOP MG');return;}
   // laeuft noch eine Messung, erst sauber beenden: danach ist immer ein neuer Start moeglich
-  if(_ecg){clearTimeout(_ecg.to);clearInterval(_ecg.tick);if(/^(prep|starting|rec)$/.test(_ecg.state))await _ecgStop();}
+  if(_ecg){clearTimeout(_ecg.to);clearInterval(_ecg.tick);if(/^(prep|starting|settle|rec)$/.test(_ecg.state))await _ecgStop();}
   _ecg={state:'ready',wrist:cfg.ecgWrist||2,samples:[],recs:0,bad:0,acks:{},t0:0,raw:{}};_ecgRender();};
 window.ecgWrist=w=>{if(!_ecg)return;_ecg.wrist=w;wbleCfg().ecgWrist=w;save();_ecgRender();};
 /* Start (30.11.): Der iPhone-Teil ignoriert einen Start still, solange die letzte Messung noch endet
    oder nach einem Neuladen der Web-App noch offen ist (bis 90 s). Darum zuerst stoppen, 1,5 s warten,
    dann starten. Quittungen des Stopps zaehlen nicht (Zustand "prep"). */
-window.ecgStart=async function(){const me=_ecg;if(!me||/^(prep|starting|rec)$/.test(me.state))return;me.state='prep';_ecgRender();
+window.ecgStart=async function(){const me=_ecg;if(!me||/^(prep|starting|settle|rec)$/.test(me.state))return;me.state='prep';_ecgRender();
   await _ecgStop();await new Promise(r=>setTimeout(r,1500));if(_ecg!==me||me.state!=='prep')return;
   me.state='starting';me.acks={};me.samples=[];me.hrs=[];me.recs=0;me.bad=0;me.gap=0;_ecgRender();
   const P=_ecgPlug(),fail=t=>{if(_ecg!==me)return;me.state='err';me.err=t;_ecgRender();};
   try{if(P&&P.ecg){await P.ecg({on:true,wrist:me.wrist});}
     else if(WBLE.connected&&WBLE.gen===5){await _wSend(123,[1,me.wrist===1?1:2]);await _wSend(139,[1,1]);await _wSend(124,[1,2]);}
     else{fail('Band nicht verbunden.');return;}}catch(e){fail(String(e&&e.message||e));return;}
-  if(_ecg!==me){if(!_ecg||!/^(starting|rec)$/.test(_ecg.state))await _ecgStop();return;}   // inzwischen geschlossen: Band stoppen, neuere Messung nicht stoeren
+  if(_ecg!==me){if(!_ecg||!/^(starting|settle|rec)$/.test(_ecg.state))await _ecgStop();return;}   // inzwischen geschlossen: Band stoppen, neuere Messung nicht stoeren
   if(me.state!=='starting')return;
   clearTimeout(me.to);me.to=setTimeout(()=>{if(_ecg===me&&me.state==='starting'){_ecgStop();me.state='err';me.err=_ecgOutcome();_ecgRender();}},30000);};
 // Ergebnis getrennt nach dem, was tatsaechlich beobachtet wurde
@@ -4628,9 +4628,15 @@ async function _ecgStop(){const P=_ecgPlug();try{if(P&&P.ecg)await P.ecg({on:fal
 function _ecgAck(op,res){if(_ecg){_ecg.acks[op]=res;
   // Handgelenk abgelehnt (0), nicht bestaetigt (-2) oder Band nicht bereit (-1): sofort beenden statt 30 s zu warten
   if(_ecg.state==='starting'&&(res===0||res===-1||res===-2||res===-3)){clearTimeout(_ecg.to);_ecgStop();_ecg.state='err';_ecg.err=_ecgOutcome();_ecgRender();}}}
-function _ecgRec(inner){const r=wparseEcg17(inner);if(!r||!_ecg||(_ecg.state!=='starting'&&_ecg.state!=='rec'))return;
+/* Anlaufzeit (02.12.): Beim Auflegen der Finger entstehen 1-2 Stoerzacken. Darum zaehlt die Kurve erst nach
+   ECG_SETTLE_S Sekunden; die 30 s Messung folgen danach. Die Vorlauf-Kurve wird gezeigt, aber nie gespeichert. */
+const ECG_SETTLE_S=5;
+function _ecgRec(inner){const r=wparseEcg17(inner);if(!r||!_ecg||!/^(starting|settle|rec)$/.test(_ecg.state))return;
   if(r.bad){_ecg.bad++;return;}
-  if(_ecg.state==='starting'){_ecg.state='rec';_ecg.t0=_ecg.lastAt=Date.now();clearTimeout(_ecg.to);_ecg.to=setTimeout(()=>ecgFinish(),30000);}
+  if(_ecg.state==='starting'){const me=_ecg;me.state='settle';me.st0=Date.now();me.pre=[];clearTimeout(me.to);
+    me.to=setTimeout(()=>{if(_ecg!==me||me.state!=='settle')return;me.state='rec';me.t0=me.lastAt=Date.now();me.gap=0;me.samples=[];me.recs=0;me.hrs=[];me.to=setTimeout(()=>ecgFinish(),30000);_ecgRender();},ECG_SETTLE_S*1000);}
+  if(_ecg.state==='settle'){for(const x of r.samples)_ecg.pre.push(x);if(_ecg.pre.length>1200)_ecg.pre.splice(0,_ecg.pre.length-1200);
+    const now=Date.now();if(!_ecg.lastDraw||now-_ecg.lastDraw>150){_ecg.lastDraw=now;_ecgRender();}return;}
   {const t=Date.now();_ecg.gap=Math.max(num(_ecg.gap),t-_ecg.lastAt);_ecg.lastAt=t;}   // laengste Luecke zwischen zwei Paketen
   for(const x of r.samples)_ecg.samples.push(x);_ecg.recs++;
   {const L=WBLE.live||{};if(L.hr>0&&Date.now()-L.hrAt<5000){(_ecg.hrs=_ecg.hrs||[]).push(L.hr);}}
@@ -4675,6 +4681,13 @@ function ecgBeats(s,fs){const n=s.length,pk=_ecgPeaks(s,fs),h=Math.max(4,Math.ro
     if(u&&u.r>=0.8)return {x:c+u.x+g.ref,ok:true,form:g===g2?2:1};
     const w=cut(c),md=_med(w);let m=0,mi=h;w.forEach((v,j)=>{if(Math.abs(v-md)>m){m=Math.abs(v-md);mi=j;}});return {x:c+mi-h,ok:false,form:0};}).sort((a,b)=>a.x-b.x);
   return {pk,beats,match:beats.length?beats.filter(b=>b.ok).length/beats.length:0,rr:beats.slice(1).map((b,i)=>(b.x-beats[i].x)/fs)};}
+/* Stoerung NUR am Anfang (02.12.): Alle Auffaelligkeiten (Extraschlag-Muster, Pausen, fremde Schlagformen) liegen in
+   den ersten 4,5 s, danach >= 15 Schlaege regelmaessig. Typisch fuer das Auflegen der Finger. Dann ist die Messung
+   ungueltig und wird wiederholt (nicht weggerechnet): Ein echter Extraschlag zeigt sich bei der naechsten Messung wieder. */
+function _ecgStartArt(B,fs){const x=B.beats.map(b=>b.x/fs);if(x.length<20)return false;const ev=[];
+  wRhythmClassify(B.rr.map(v=>Math.round(v*1000))).forEach(e=>{if(/^(premK|premN|bigem|pause|lpause)$/.test(e.cls))ev.push(x[Math.min(x.length-1,e.i+1)]);});
+  B.beats.forEach(b=>{if(!b.ok)ev.push(b.x/fs);});
+  return ev.length>0&&ev.every(t=>t-x[0]<=4.5)&&x.filter(t=>t-x[0]>4.5).length>=15;}
 function ecgQuality(s,sec,gap){const n=(s||[]).length,fs=sec>0?n/sec:0,out={ok:false,fs:Math.round(fs)},no=(code,why,tip)=>Object.assign(out,{code,why,tip});
   const FINGER='Leg Daumen und Zeigefinger fest auf beide Sensor-Mulden. Die Finger sollten sauber und leicht feucht sein.',STILL='Setz dich hin, leg beide Arme ab, sprich nicht und halte die Hände still.';
   if(gap>3000)return no('luecke','Die Verbindung zum Band war unterbrochen.','Halte das iPhone nah ans Band und lass Atlas geöffnet.');
@@ -4692,6 +4705,7 @@ function ecgQuality(s,sec,gap){const n=(s||[]).length,fs=sec>0?n/sec:0,out={ok:f
   for(let i=1;i<n;i++)if(!near[i])bg.push(Math.abs(s[i]-s[i-1]));bg.sort((a,b)=>a-b);
   out.snr=bg.length>n*0.08?Math.round(_med(qr)/Math.max(1,bg[Math.floor(bg.length*0.9)])*10)/10:0;
   if(out.match<0.8||out.snr<2)return no('rauschen','Zu viele Störungen. Die Herzschläge sind nicht sicher erkennbar.',STILL+' '+FINGER);
+  if(_ecgStartArt(B,fs))return no('anfang','Am Anfang war die Kurve gestört, danach regelmäßig. Das kommt meist vom Auflegen der Finger.','Leg die Finger auf und halte sie ganz ruhig. Zeigt sich die Unregelmäßigkeit bei jeder Messung am Anfang, lass es ärztlich abklären.');
   const x=B.beats.map(b=>b.x),edge=Math.max(x[0],n-x[x.length-1])/fs,mr=Math.max(...rr);
   if(edge>3)return no('rand','Am Anfang oder Ende fehlen mehr als 3 Sekunden.',FINGER);
   /* Lange Pause: nur verwerfen, wenn die Kurve dort anders aussieht als sonst zwischen den Schlaegen
@@ -4702,7 +4716,9 @@ function ecgQuality(s,sec,gap){const n=(s||[]).length,fs=sec>0?n/sec:0,out={ok:f
   return Object.assign(out,{ok:true});}
 // Gilt ein gespeichertes EKG? Alte Messungen werden nachgeprueft, aber nie geloescht oder geaendert.
 const _ecgQc=new WeakMap();
-function ecgValid(r){if(!r||!r.an)return false;if(r.q)return !!r.q.ok;if(!Array.isArray(r.s)||!r.s.length)return false;
+function ecgValid(r){if(!r||!r.an)return false;if(r.q&&!r.q.ok)return false;
+  if(r.q&&!(Array.isArray(r.s)&&r.s.length))return true;
+  if(r.q){if(!_ecgQc.has(r)){let o=true;try{const fs=r.s.length/num(r.sec);o=!_ecgStartArt(ecgBeats(r.s,fs),fs);}catch(e){}_ecgQc.set(r,o);}return _ecgQc.get(r);}if(!Array.isArray(r.s)||!r.s.length)return false;
   if(!_ecgQc.has(r)){let o=false;try{o=ecgQuality(r.s,r.sec,0).ok;}catch(e){}_ecgQc.set(r,o);}return _ecgQc.get(r);}
 function ecgAll(days){const out=[];for(let i=0;i<(days||30);i++){const d=new Date();d.setDate(d.getDate()-i);const k=todayStr(d),L=(S.days[k]||{}).ecg||[];for(let j=L.length-1;j>=0;j--)if(L[j])out.push({k,i:j,r:L[j],ok:ecgValid(L[j])});}
   return out.sort((a,b)=>num(b.r.at)-num(a.r.at));}
@@ -4764,7 +4780,7 @@ window.ecgFinish=async function(){const me=_ecg;if(!me||me.state!=='rec')return;
 /* Beliebig viele Messungen pro Tag. Der Befund bleibt immer. Ab 8 Kurven am Tag faellt nur die Rohkurve
    der aeltesten UNAUFFAELLIGEN Messung weg (Speicherplatz), nie die einer auffaelligen. */
 function _ecgTrim(L){for(let i=0;i<L.length&&L.filter(x=>(x.s||[]).length).length>8;i++)if((L[i].s||[]).length&&L[i].q&&L[i].an&&L[i].an.cls==='regelmaessig')L[i].s=[];}
-window.closeEcg=async function(){const me=_ecg;if(me){clearTimeout(me.to);_ecg=null;if(/^(prep|starting|rec)$/.test(me.state))_ecgStop();}const r=document.getElementById('ecgRoot');if(r)r.remove();if(active==='whoopband')render();};
+window.closeEcg=async function(){const me=_ecg;if(me){clearTimeout(me.to);_ecg=null;if(/^(prep|starting|settle|rec)$/.test(me.state))_ecgStop();}const r=document.getElementById('ecgRoot');if(r)r.remove();if(active==='whoopband')render();};
 /* Kurve: je Bildpunkt Minimum UND Maximum (kein Ausschlag geht verloren), Skala
    aus dem groessten Ausschlag (nichts gekappt), Mittellinie = Median (nur Anzeige). */
 function ecgSvg(s,W,H){if(!s||s.length<2)return '';const srt=s.slice().sort((a,b)=>a-b),med=srt[srt.length>>1];
@@ -4775,7 +4791,7 @@ function ecgSvg(s,W,H){if(!s||s.length<2)return '';const srt=s.slice().sort((a,b
     const x=(c/(cols-1)*W).toFixed(1);pts+=ia<=ib?`${x},${y(mn)} ${x},${y(mx)} `:`${x},${y(mx)} ${x},${y(mn)} `;}
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block;border-radius:10px;background:rgba(156,141,224,.05)"><line x1="0" y1="${H/2}" x2="${W}" y2="${H/2}" stroke="rgba(156,141,224,.15)"/><polyline points="${pts}" fill="none" stroke="#e6e8f0" stroke-width="1.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;}
 function _ecgRender(){const e=_ecg;if(!e)return;let h=`<div class="coachmodal-in"><div class="between"><b class="serif-it" style="font-size:21px">EKG</b><button class="ghost sm flex0" style="width:32px;padding:6px 0" onclick="closeEcg()">✕</button></div>`;
-  if(e.state==='ready')h+=`<div class="sm" style="line-height:1.55;margin-top:8px">Setz dich ruhig hin, Arm abgelegt. Leg Daumen und Zeigefinger der anderen Hand auf die Sensor-Mulden am Verschluss und halte 30 Sekunden still.</div>
+  if(e.state==='ready')h+=`<div class="sm" style="line-height:1.55;margin-top:8px">Setz dich ruhig hin, Arm abgelegt. Leg Daumen und Zeigefinger der anderen Hand auf die Sensor-Mulden am Verschluss. Halte still: erst 5 Sekunden Anlauf, dann 30 Sekunden Messung.</div>
     <div class="lab" style="margin:14px 0 6px">Band sitzt am</div><div class="row" style="gap:8px">${[[2,'linken'],[1,'rechten']].map(([w,l])=>`<button class="${e.wrist===w?'':'ghost'}" style="flex:1;margin:0" onclick="ecgWrist(${w})">${l} Handgelenk</button>`).join('')}</div>
     <button style="width:100%;margin-top:14px" onclick="ecgStart()">Messung starten</button>
     <div class="xs mut" style="margin-top:10px;line-height:1.5">Atlas zeigt die Kurve und ordnet den Rhythmus ein (regelmäßig, unregelmäßig, nicht eindeutig). Kein Medizinprodukt, keine Diagnose.</div>`;
@@ -4784,6 +4800,10 @@ function _ecgRender(){const e=_ecg;if(!e)return;let h=`<div class="coachmodal-in
     ${e.samples.length>50?`<div style="margin-top:12px">${ecgSvg(e.samples,340,90)}</div>`:''}<div class="row" style="gap:8px;margin-top:14px"><button class="ghost" style="flex:1;margin:0" onclick="closeEcg()">Schließen</button><button style="flex:1;margin:0" onclick="ecgStart()">Erneut messen</button></div>
     <div class="xs mut" style="margin-top:10px;line-height:1.5">Auch WHOOP trennt eine nicht lesbare Messung von einem nicht eindeutigen Rhythmus. Die Grenzen für Störungen sind eigene Grenzen von Atlas.</div>`;
   else if(e.state==='starting')h+=`<div class="sm" style="margin-top:10px;line-height:1.55">Startet… Finger auf die Sensor-Mulden.${e.acks[124]===1?' Start angenommen, warte auf die Kurve.':''}</div>`;
+  else if(e.state==='settle'){const left=Math.max(1,ECG_SETTLE_S-Math.floor((Date.now()-e.st0)/1000));
+    h+=`<div class="between" style="margin:10px 0 8px"><span class="sm">Finger ruhig halten. Messung startet in <b>${left} s</b></span></div>${ecgSvg((e.pre||[]).slice(-600),340,140)}
+      <div class="xs mut" style="margin-top:8px;line-height:1.5">Die ersten Sekunden zählen nicht. Dort stört oft das Auflegen der Finger.</div>
+      <button class="ghost" style="width:100%;margin-top:12px" onclick="closeEcg()">Abbrechen</button>`;}
   else if(e.state==='rec'){const left=Math.max(0,30-Math.round((Date.now()-e.t0)/1000));
     h+=`<div class="between" style="margin:10px 0 8px"><span class="sm">Noch <b>${left} s</b></span><span class="xs mut">${e.samples.length.toLocaleString('de-DE')} Messwerte</span></div>${ecgSvg(e.samples.slice(-600),340,140)}
       <button class="ghost" style="width:100%;margin-top:12px" onclick="closeEcg()">Abbrechen, nicht speichern</button>`;}
@@ -10168,6 +10188,13 @@ function _wMergeBand(lw,rw){
    verloren (Luecke in der Stresskurve). Jetzt: deckt der Verlierer spaetere oder fruehere Zeit ab,
    werden die 5-min-Werte zusammengefuehrt; Summen nehmen das Maximum (nie doppelt zaehlen). */
 function _wSerSpan(s){const a=(s&&s.ser)||[];let f=-1,l=-1;for(let i=0;i<a.length;i++)if(a[i]!=null){if(f<0)f=i;l=i;}return [f,l];}
+/* Nur bewertete Abschnitte (Code 0..30) zaehlen im Tageswert. 100+ Training, 200+ nach Belastung, 300+ Schlaf
+   werden gezeigt, aber nicht gezaehlt (02.12.: vorher flossen sie beim Zusammenfuehren mit ein -> Tagesstress 10 von 3). */
+const _stScored=z=>z!=null&&z>=0&&z<=30;
+/* Gespeicherte falsche Tageswerte (> 3) aus der Reihe neu rechnen. Aendert nur, was sicher falsch ist. */
+function _wFixStressAvg(){let n=0;Object.keys(S.days||{}).forEach(k=>{const st=((S.days[k]||{}).whoop||{}).stress;if(!st||!(num(st.avg)>3)||!Array.isArray(st.ser))return;
+  const v=st.ser.filter(_stScored);st.avg=v.length?Math.round(v.reduce((a,z)=>a+z,0)/v.length)/10:null;const w=S.days[k].whoop;w._ftD=Date.now();w._ft=Math.max(num(w._ft),w._ftD);n++;});
+  if(n){_wBleLog('Stress-Tageswert korrigiert: '+n+' Tage');save();}return n;}
 function _wDayUnion(o,x){const so=o&&o.stress,sx=x&&x.stress;if(!so||!sx||!Array.isArray(sx.ser)||num(so.t0)!==num(sx.t0))return false;
   const [fo,lo]=_wSerSpan(so),[fx,lx]=_wSerSpan(sx);if(fx<0)return false;
   if(!(lx>lo+6||(fo>=0&&fx<fo-6)))return false;
@@ -10175,7 +10202,7 @@ function _wDayUnion(o,x){const so=o&&o.stress,sx=x&&x.stress;if(!so||!sx||!Array
   if(!add)return false;so.ser=ser;
   ['mv','dig','post','tr','sl'].forEach(k=>{const A=(so[k]||[]).slice();(sx[k]||[]).forEach(q=>{if(!A.some(z=>z[0]===q[0]&&z[1]===q[1]))A.push(q);});if(A.length)so[k]=A.sort((p,q)=>p[0]-q[0]);});
   if(Array.isArray(sx.meals))so.meals=Array.from(new Set((so.meals||[]).concat(sx.meals))).sort((p,q)=>p-q);
-  const v=ser.filter(z=>z!=null&&z>=0);if(v.length)so.avg=Math.round(v.reduce((s,z)=>s+z,0)/v.length)/10;
+  const v=ser.filter(_stScored);if(v.length)so.avg=Math.round(v.reduce((s,z)=>s+z,0)/v.length)/10;
   if(Array.isArray(o.moveHr)&&Array.isArray(x.moveHr))o.moveHr=o.moveHr.map((z,i)=>Math.max(num(z),num(x.moveHr[i])));
   if(Array.isArray(o.stepTkHr)&&Array.isArray(x.stepTkHr))o.stepTkHr=o.stepTkHr.map((z,i)=>Math.max(num(z),num(x.stepTkHr[i])));
   ['steps','kcalBand','trimpDay','z2BoutMin'].forEach(k=>{if(x[k]!=null)o[k]=Math.max(num(o[k]),num(x[k]));});
@@ -12195,6 +12222,18 @@ function _wSptPick(flags,epochs,minLen,maxGap,out){
          Rest bis 10:23 galt als drei Nickerchen. Erst laengere Luecken pruefen den Puls. */
       if(gap(L[1],B[0])>90&&gh!=null&&((hrAwake!=null&&gh>hrAwake-3)||(ref!=null&&gh>ref+10)))ok=false;}
     if(ok)P.push(B.slice());else jn.push([B.slice()]);}
+  /* 2b) Lange Wachphase MITTEN in der Nacht (02.12., Nutzer: "3 bis 5 wach, dann bis 9 geschlafen"): bis 3 h,
+     Band durchgehend am Arm (keine Loecher > 10 min), Mitte der Wachphase zwischen 23 und 7 Uhr, davor >= 2 h und
+     danach >= 1 h Ruhe. Dann ist es EINE Nacht; die Wachzeit zaehlt als Wachphase im Schlaf (Phasen-Rechnung),
+     nicht als Schlaf. Nickerchen am Abend oder spaeten Vormittag bleiben getrennt (Lage oder Abstand). */
+  const _nh=t=>{const h=new Date(t*1000).getHours();return h>=23||h<7;};
+  for(let k=jn.length-1;k>0;k--){const A=jn[k-1],B=jn[k],a1=A[A.length-1][1],b0=B[0][0],g=gap(a1,b0);
+    if(!(g<=360&&dense(a1,b0)&&len(A[0][0],a1)>=240&&len(b0,B[B.length-1][1])>=120&&_nh((T(a1)+T(b0))/2)))continue;
+    // der Teil danach muss wie Schlaf aussehen: Puls hoechstens 8 ueber dem Schlaf davor, und wo das Band
+    // seinen Schlafzustand liefert, erkennt es dort ueberwiegend Schlaf (sonst wach im Bett, Fall 30.11.)
+    const bE=B[B.length-1][1],ha=bMed(A[0][0],a1),hb=bMed(b0,bE),Q=epochs.slice(b0,bE+1).filter(e=>e.bs!=null);
+    if(ha==null||hb==null||hb>ha+8)continue;if(Q.length>=(bE-b0+1)*0.5&&Q.filter(e=>e.bs===2).length<Q.length*0.3)continue;
+    A.push(...B);jn.splice(k,1);}
   /* 3) Jeder verbundene Block beginnt und endet mit einem dichten Teilblock.
      Faellt er durch die Abdeckung (zu viel Zeit ohne Messung), gilt seine
      laengste Kette aus Teilbloecken, die besteht — ein einzelner Teilblock
@@ -14756,7 +14795,7 @@ function wRepairOld(){let n=0;
    Nacht bis 12 Uhr nach), wird sie neu gerechnet. Unabhaengig davon, wie die
    halbe Rechnung entstand (Notbremse, Abbruch, anderes Geraet). */
 // zuerst mit Rohdaten neu rechnen, dann uebrige falsche Naechte ohne Rohdaten aufraeumen
-async function wHealNights(){if(window._atlasStale||WBLE.drain)return 0;let n=0;try{n=await _wHealNights0();}catch(e){}return n+_wFixFalseSleep();}
+async function wHealNights(){if(window._atlasStale||WBLE.drain)return 0;let n=0;try{n=await _wHealNights0();}catch(e){}let m=0;try{m=_wFixStressAvg();}catch(e){}return n+m+_wFixFalseSleep();}
 /* Offene Nacht: Zeit der letzten Epoche der gespeicherten Rechnung, wenn der Schlaf genau dort endete (<= 10 min) und es
    jetzt mindestens 30 min spaetere, direkt anschliessende Daten gibt. Sonst 0. */
 function _wOpenEnd(w,E){const l=num(String((w&&w._nSig)||'').split(':')[1]),o=num(((w&&w._slDiag)||{}).off);
@@ -15722,9 +15761,22 @@ function _ptSleep16(ck,kk,J){
     ck('Wach statt Schlaf W11: gespeicherter Fehler (30.11.) wird ohne Rohdaten bereinigt, echte Nacht und Belastung bleiben',n===1&&n2===0&&q.rhr==null&&q.skinTemp==null&&q._slPartH==null&&q.hyp==null&&q.naps==null&&q.recoveryScore==null&&q.trimpDay===12&&S.days[kk].sleep.hours==null&&b===JSON.stringify(S.days[yk].whoop.rhr)+S.days[yk].whoop._slDiag.bs.sl2,JSON.stringify([n,n2,q,S.days[kk].sleep]));}
    prev(true);S.days[kk]=Object.assign(defDay(),{whoop:{_src:'band',_gen:5,rhr:79,_slDiag:{on:1,off:Math.floor(dayDate(kk).getTime()/1000)+40140,ep:442,bs:{n:391,sl2:0}}},sleep:{hours:6,_band_hours:1.7}});bumpVer();_wFixFalseSleep();ck('Wach statt Schlaf W12: selbst eingetragene Schlafzeit bleibt',S.days[kk].sleep.hours===6,JSON.stringify(S.days[kk].sleep));
    _ptOpenTests(ck,kk);
+   _ptWasoTests(ck,kk);
    }finally{if(sk)S.slKeep=sk;else delete S.slKeep;}}
 }
 /* Nacht 30.11./1.12.: Daten kamen bis 3:17, spaeter fehlte ein Teil im Speicher. Die halbe Nacht darf nie stehen bleiben. */
+/* 02.12.: lange Wachphase mitten in der Nacht bleibt Teil der Nacht; Stress-Tageswert nur aus bewerteten Abschnitten */
+function _ptWasoTests(ck,kk){const T0=Math.floor(dayDate(kk).getTime()/1000),h=x=>x==null?null:Math.round((x-T0)/360)/10,K={keep:true,gen:5,to:14},
+  N=g=>{S.days={};const w=_ptNight(kk,g,K).w;return {on:h(w._slDiag&&w._slDiag.on),off:h(w._slDiag&&w._slDiag.off),sl:w.sleepHours,wk:w.slWakes,rhr:w.rhr};};
+  let r=N([[-1,3,'sl',55,2],[3,5,'wa',80,0],[5,9,'sl',55,2]]);ck('Schlaf N9: 2 h wach von 3 bis 5, dann Schlaf bis 9: eine Nacht bis 9, die 2 h zählen als wach',r.on===-1&&r.off===9&&Math.abs(r.sl-8)<=0.2&&r.wk>=1,JSON.stringify(r));
+  r=N([[-1,2.5,'sl',55,2],[2.5,5.5,'wa',80,0],[5.5,9,'sl',55,2]]);ck('Schlaf N10: 3 h wach mitten in der Nacht: eine Nacht',r.on===-1&&r.off===9&&Math.abs(r.sl-7)<=0.2,JSON.stringify(r));
+  r=N([[-1,7,'sl',55,2],[7,11,'wa',88,0],[11,12.5,'sl',60,2]]);ck('Schlaf N11: Nickerchen am Vormittag wird nicht an die Nacht gehängt',r.off===7,JSON.stringify(r));
+  r=N([[-5,-4,'sl',60,2],[-4,-1,'wa',85,0],[-1,7,'sl',55,2]]);ck('Schlaf N12: Nickerchen am Abend wird nicht an die Nacht gehängt',r.on===-1&&r.off===7,JSON.stringify(r));
+  r=N([[-1,3,'sl',55,2],[3,5,'gap'],[5,9,'sl',55,2]]);ck('Schlaf N13: Band 2 h abgelegt: keine erfundene Wachphase, Nacht nicht durchgehend gezählt',!(r.on===-1&&r.off===9&&r.sl>=9.5),JSON.stringify(r));
+  const st={avg:12.4,ser:[5,10,15,320,310,120,210,null,-1]},d={};d[kk]=Object.assign(defDay(),{whoop:{_src:'band',stress:st}});const o=S.days;S.days=d;const n=_wFixStressAvg();
+  ck('Stress S1: Tageswert nur aus bewerteten Abschnitten (0–3), gespeicherter Wert 12,4 wird 1',n===1&&st.avg===1,JSON.stringify(st));S.days=o;
+  ck('Stress S2: Codes für Training, nach Belastung und Schlaf zählen nicht',[_stScored(0),_stScored(30),_stScored(31),_stScored(120),_stScored(310),_stScored(-1),_stScored(null)].join()==='true,true,false,false,false,false,false');
+}
 function _ptOpenTests(ck,kk){const T0=Math.floor(dayDate(kk).getTime()/1000),pd=dayDate(kk);pd.setDate(pd.getDate()-1);const P=todayStr(pd),
   full=_ptNight(kk,[[-12,-2.03,'wa',90,0],[-2.03,3.2,'sl',62,2],[3.2,3.3,'wa',75,0],[3.3,7.67,'sl',59,2],[7.67,14,'wa',90,0]],{keep:true,gen:5,to:13}).ag,
   get=k=>{const d=full.days.get(k);return d?d.ep:(full.stored.get(k)||new Map());},
