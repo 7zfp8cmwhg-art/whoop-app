@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="atlas-build" content="99-2026-12-02b">
+<meta name="atlas-build" content="100-2026-12-02c">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -7202,10 +7202,33 @@ function hxVerdict(H){const c=HX_LVL[H.head[1]]||HX_LVL[0],miss=H.cov.filter(x=>
   return `<section class="panel hx-verdict"><p class="hx-cap">Auffälligkeiten</p><h2 style="color:${H.head[1]>=2?c[1]:'var(--txt)'}">${H.head[0]}</h2><p>${H.nk?(H.fresh?'Stand: Nacht zum ':'Letzte verfügbare Nacht: ')+_hxD(H.nk)+' · ':''}${H.nOk} von ${H.cov.length} Bereichen haben genug Daten.${miss.length?' Was fehlt, ist nicht bewertet.':''}${H.cards.length?'':' Geprüft: starke Verschlechterungen, extreme Tage, auseinanderlaufende Werte und Rhythmus.'}</p>
     ${hxCards('herz',H.cards)}
     ${miss.length?`<details class="hx-more" ${_hxOpen.has('cov')?'open':''} ontoggle="hxTog('cov',this.open)"><summary>Noch nicht bewertbar (${miss.length})</summary>${miss.map(x=>`<div class="hx-kv"><span>${x[0]}</span><span class="mut">${escapeHtml(x[2])}</span></div>`).join('')}</details>`:''}</section>`;}
+/* S5 (02.12.): Angaben zur Nacht (eingeschlafen, aufgewacht, Werte der WHOOP-App). Sie aendern NIE einen Wert;
+   sie sind Pruef-Faelle fuer jede neue Regel (wLabCheck, Diagnose). Sonst glichen sich die Werte unbemerkt der
+   Erwartung an (Kritik-Runde). */
+function nightLabHtml(k){const L=((S.days[k]||{}).nightLab)||{},v=x=>x==null?'':escapeHtml(String(x));
+  return `<details class="hx-more" style="margin-bottom:14px" ${_hxOpen.has('lab')?'open':''} ontoggle="hxTog('lab',this.open)"><summary>${L.at?'Deine Angaben zur Nacht gespeichert':'Stimmt die Nacht? Angaben eintragen'}</summary>
+    <p class="xs mut" style="margin:6px 0 10px;line-height:1.5">Atlas ändert dadurch keinen Wert. Die Angaben prüfen jede neue Regel.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><label class="xs mut" style="flex:1;min-width:120px">Eingeschlafen<input id="nl_bed" type="time" value="${v(L.bed)}"></label><label class="xs mut" style="flex:1;min-width:120px">Aufgewacht<input id="nl_wake" type="time" value="${v(L.wake)}"></label></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><label class="xs mut" style="flex:1;min-width:120px">Ruhepuls WHOOP-App<input id="nl_rhr" type="number" inputmode="numeric" min="30" max="100" value="${v(L.rhrApp)}"></label><label class="xs mut" style="flex:1;min-width:120px">HRV WHOOP-App<input id="nl_hrv" type="number" inputmode="numeric" min="5" max="300" value="${v(L.hrvApp)}"></label></div>
+    <button class="sm" style="margin-top:10px" onclick="saveNightLab('${k}')">Speichern</button></details>`;}
+window.saveNightLab=k=>{const g=id=>(document.getElementById(id)||{}).value||'',n=(x,a,b)=>{const z=parseFloat(String(x).replace(',','.'));return z>=a&&z<=b?Math.round(z):null;},t=x=>/^\d\d:\d\d$/.test(x)?x:null;
+  const L={bed:t(g('nl_bed')),wake:t(g('nl_wake')),rhrApp:n(g('nl_rhr'),30,100),hrvApp:n(g('nl_hrv'),5,300),at:Date.now()};
+  if(!L.bed&&!L.wake&&L.rhrApp==null&&L.hrvApp==null){flash('Nichts eingetragen');return;}day(k).nightLab=L;save();flash('Gespeichert. Kein Wert wurde geändert.');window._rForce=true;render();window._rForce=false;};
+/* Vergleich aller Naechte mit Angaben (Diagnose): Abweichung Aufwachzeit, Ruhepuls je Kandidat. Kriterium fuer eine
+   spaetere Formel-Aenderung (eigene Grenze): >= 14 Naechte mit App-Ruhepuls, mittlere Abweichung > 2 und ein Kandidat
+   senkt den mittleren Fehler um >= 1, ohne eine Nacht um > 3 zu verschlechtern. */
+function wLabCheck(){const out=[],rows=[],hm=x=>{const[a,b]=x.split(':').map(Number);return a+b/60;},dh=(a,b)=>{let d=a-b;if(d>12)d-=24;if(d<-12)d+=24;return Math.round(d*60);};
+  Object.keys(S.days).sort().forEach(k=>{const L=S.days[k].nightLab,w=(S.days[k]||{}).whoop||{};if(!L)return;const c=w._rhrCmp||{};
+    rows.push({k,wakeMin:L.wake&&w.wakeHour!=null?dh(w.wakeHour,hm(L.wake)):null,bedMin:L.bed&&w.bedHour!=null?dh(w.bedHour,hm(L.bed)):null,app:L.rhrApp,atlas:num(w.rhr)||null,tief:c.tief,h2:c.h2,l3:c.l3,lo30:c.lo30,rr:c.rr,hrvApp:L.hrvApp,hrv:num(w.hrvMs)||null,regel:w._swV});});
+  rows.forEach(r=>out.push(r.k+': '+JSON.stringify(r)));
+  const R=rows.filter(r=>r.app>0&&r.atlas>0),mae=f=>{const v=R.filter(r=>r[f]!=null);return v.length?Math.round(v.reduce((a,r)=>a+Math.abs(r[f]-r.app),0)/v.length*10)/10:null;},bias=R.length?Math.round(R.reduce((a,r)=>a+r.atlas-r.app,0)/R.length*10)/10:null;
+  out.push('Ruhepuls gegen WHOOP-App: '+R.length+' Nächte, Abweichung im Mittel '+bias+', Fehler atlas '+mae('atlas')+' · tief '+mae('tief')+' · h2 '+mae('h2')+' · l3 '+mae('l3')+' · lo30 '+mae('lo30')+(R.length<14?' · noch zu wenige Nächte für eine Änderung (14 nötig)':''));
+  const W=rows.filter(r=>r.wakeMin!=null);if(W.length)out.push('Aufwachzeit: '+W.length+' Nächte, Abweichung (min) '+W.map(r=>r.wakeMin).join(', '));
+  return out;}
 function hxNightHtml(H){const w=H.nk?_vitW(H.nk):{},hm=x=>x==null?'–':String(Math.floor(x)).padStart(2,'0')+':'+String(Math.round((x%1)*60)%60).padStart(2,'0');
   const tg={rhr:'Optimum 40–45',hrvMs:(hxGoals().find(g=>g.id==='z_hrv')||{}).opt||'',spo2:'ab 95 %',bp:'Optimum 90–109/60–69'};
   return hxSec(H.fresh||!H.nk?'Letzte Nacht und Werte im Verhältnis':'Nacht zum '+_hxD(H.nk)+' und Werte im Verhältnis',escapeHtml(H.rel.txt))+`<section class="panel">${slpRejHtml(todayStr())}${slpGapHtml(todayStr())||slpGapHtml(_hxAgo(1))}
-    ${H.nk?`<button class="hx-sleep" onclick="openTrend('sleepHours')"><span><b>${w.sleepHours!=null?fmtH(w.sleepHours):'–'}</b> Schlaf</span><span class="mut">${hm(w.bedHour)} bis ${hm(w.wakeHour)}${w.slWakes!=null?' · '+w.slWakes+'× wach':''}${w._slBr?' · '+_hxT(w._slBr.t0)+'–'+_hxT(w._slBr.t1)+' wach, zählt nicht als Schlaf':''}</span></button>`:`<p class="sm mut" style="margin:0 0 12px">Für die letzten 3 Tage fehlt eine ausgewertete Nacht.</p>`}
+    ${H.nk?`<button class="hx-sleep" onclick="openTrend('sleepHours')"><span><b>${w.sleepHours!=null?fmtH(w.sleepHours):'–'}</b> Schlaf</span><span class="mut">${hm(w.bedHour)} bis ${hm(w.wakeHour)}${w.slWakes!=null?' · '+w.slWakes+'× wach':''}${w._slBr?' · '+_hxT(w._slBr.t0)+'–'+_hxT(w._slBr.t1)+' wach, zählt nicht als Schlaf':''}</span></button>${nightLabHtml(H.nk)}`:`<p class="sm mut" style="margin:0 0 12px">Für die letzten 3 Tage fehlt eine ausgewertete Nacht.</p>`}
     <div class="hx-axis" aria-hidden="true"><span>tiefer</span><span>dein Normalbereich</span><span>höher</span></div>
     ${H.rel.rows.map(r=>{const bad=r.off&&(r.z>0?1:-1)===r.bad,val=r.v==null?'–':r.f==='bp'?Math.round(r.v)+(r.dia?'/'+Math.round(r.dia):''):_hxR(r.v,r.d)+' '+r.u,x=r.z==null?null:clamp(50+r.z*14,4,96);
       return `<div class="hx-rel"><div class="between"><span>${r.n}</span><span><b>${val}</b>${!tg[r.f]&&r.med!=null?` <span class="xs mut">dein Normalwert ${_hxR(r.med,r.d)}</span>`:''}${tg[r.f]?` <span class="xs mut">${r.f==='hrvMs'?'Optimum ':''}${tg[r.f]}</span>`:''}</span></div>
@@ -11737,6 +11760,16 @@ const _sd=a=>{if(a.length<2)return null;const m=_mean(a);
    Ergebnis: min(tiefschlaf-gewichtet, Median der zweiten Schlafhaelfte).
    Unter 20 Tiefschlaf-Epochen: nur der Median der zweiten Haelfte; erst ohne
    60 Schlaf-Epochen dort null (dann gilt das 5-min-Minimum, wNocturnalRhr). */
+/* Ruhepuls-Kandidaten fuer den Vergleich mit der WHOOP-App (nur Messung): tief = gewichteter Tiefschlaf ohne
+   Minimum, h2 = Median zweite Haelfte, l3 = Median letztes Drittel, rr = Puls aus Schlagabstaenden im letzten Drittel,
+   lo30 = tiefstes 30-min-Mittel. */
+function _wRhrCmp(E,st){const n=E.length;if(n<120)return null;const r1=x=>x==null||!isFinite(x)?null:Math.round(x*10)/10,sl=i=>st[i]!=='wake'&&E[i]&&E[i].hr>0;
+  const idx=[];for(let i=0;i<n;i++)if(st[i]==='deep'&&E[i].hr>0)idx.push(i);let tief=null;
+  if(idx.length>=20){let ls=idx[idx.length-1];for(let k=idx.length-1;k>0&&idx[k]-idx[k-1]<=2;k--)ls=idx[k-1];let sw=0,sv=0;idx.forEach(i=>{const w=(0.5+i/Math.max(1,n-1))*(i>=ls?2:1);sw+=w;sv+=w*E[i].hr;});tief=sv/sw;}
+  const mid=E[0].t+(E[n-1].t-E[0].t)/2,t3=E[0].t+(E[n-1].t-E[0].t)*2/3,h2=[],l3=[],rr=[],hb=[];
+  for(let i=0;i<n;i++){if(!sl(i))continue;hb.push(E[i].hr);if(E[i].t>=mid)h2.push(E[i].hr);if(E[i].t>=t3){l3.push(E[i].hr);(E[i].rr||[]).forEach(v=>{if(v>=400&&v<=2000)rr.push(v);});}}
+  let lo=null;for(let q=0;q+60<=hb.length;q++){let z=0;for(let x=q;x<q+60;x++)z+=hb[x];z/=60;if(lo==null||z<lo)lo=z;}
+  return {tief:r1(tief),h2:h2.length>=60?r1(_med(h2)):null,l3:l3.length>=60?r1(_med(l3)):null,rr:rr.length>=500?r1(60000/_med(rr)):null,lo30:r1(lo)};}
 function wRhrWhoop(win,stages,on,off){
   const idx=[];for(let i=on;i<=off;i++)if(stages[i]==='deep'&&win[i]&&win[i].hr>0)idx.push(i);
   // zweite Schlafhaelfte nach ZEIT (S1): ueber Luecken und Teilbloecke hinweg richtig
@@ -14010,6 +14043,8 @@ function wFinalizeDay0(agg,dayKey,gen){_wNightBr=null;
   const rhrW=slp?wRhrWhoop(slp.epochs,slp.stages,0,slp.epochs.length-1):null;
   const rhr=rhrW!=null?{ok:true,v:rhrW}:(rhrIn?wNocturnalRhr(rhrIn):{ok:false});
   if(rhr.ok)dd.whoop._rhrMethod=rhrW!=null?'whoop':'min5';
+  // S4 (02.12.): Vergleichswerte, aendern den Ruhepuls NICHT. Entscheidung spaeter mit >= 14 Naechten (wLabCheck)
+  try{if(slp){const c=_wRhrCmp(slp.epochs,slp.stages);if(c)dd.whoop._rhrCmp=c;else delete dd.whoop._rhrCmp;}}catch(e){}
   // Plausibilitaet: ein naechtlicher Ruhepuls ueber 85 heisst praktisch immer,
   // dass das Fenster keinen Schlaf enthielt (oder das Band nicht anlag) — nie
   // anzeigen, nie in Erholung/VO2max rechnen.
@@ -15007,7 +15042,7 @@ window.wCopyDiag=async function(){const st=Object.assign({},WBLE.atlasSt||{});le
   const nr=wNightReport(lg);
   const cfg=wbleCfg(),t=['ATLAS DIAGNOSE '+new Date().toISOString(),'Status: '+JSON.stringify(Object.fromEntries(Object.entries(st).filter(([a,b])=>typeof b!=='object'))),
     'Band: '+JSON.stringify({gen:cfg.gen,deviceId:!!cfg.deviceId,lastSync:cfg.lastSync&&new Date(cfg.lastSync).toISOString(),lastRecords:cfg.lastRecords,battery:cfg.battery}),
-    'Nacht: '+(nr?nr.txt:'kein Protokoll'),'Nacht-Diagnose:',...[0,1].map(i=>{const d=new Date();d.setDate(d.getDate()-i);return wNightDiagTxt(todayStr(d));}),'Ruhepuls-Prüfung:',...(await wRhrCheck().catch(e=>['Fehler: '+String(e&&e.message||e).slice(0,120)])),'App-Version: '+APP_BUILD+' · Datei '+document.lastModified,'HRV-Übergang: '+JSON.stringify(wHrvMig())+' · Erholung ln-Prüfung (Export): '+JSON.stringify(wRecLnCheck()),'Check:',...wSystemCheck().map(x=>(x.ok?'✓ ':'○ ')+x.n+': '+(x.ok?x.v:x.why)),'Protokoll iPhone:',...lg,'Protokoll App:',...(()=>{try{return JSON.parse(localStorage.getItem('atlas_blelog')||'[]');}catch(e){return [];}})().slice(-40)].join('\n');
+    'Nacht: '+(nr?nr.txt:'kein Protokoll'),'Nacht-Diagnose:',...[0,1].map(i=>{const d=new Date();d.setDate(d.getDate()-i);return wNightDiagTxt(todayStr(d));}),'Deine Angaben zu Nächten:',...wLabCheck(),'Ruhepuls-Prüfung:',...(await wRhrCheck().catch(e=>['Fehler: '+String(e&&e.message||e).slice(0,120)])),'App-Version: '+APP_BUILD+' · Datei '+document.lastModified,'HRV-Übergang: '+JSON.stringify(wHrvMig())+' · Erholung ln-Prüfung (Export): '+JSON.stringify(wRecLnCheck()),'Check:',...wSystemCheck().map(x=>(x.ok?'✓ ':'○ ')+x.n+': '+(x.ok?x.v:x.why)),'Protokoll iPhone:',...lg,'Protokoll App:',...(()=>{try{return JSON.parse(localStorage.getItem('atlas_blelog')||'[]');}catch(e){return [];}})().slice(-40)].join('\n');
   try{await navigator.clipboard.writeText(t);flash('Diagnose kopiert — im Chat einfügen');}catch(e){prompt('Diagnose (kopieren):',t);}};
 
 /* ===== VITALS (Gesundheit) nach dem Vorbild OpenVitals (sourcetms.com/notes/reaing-my-old-whoop):
