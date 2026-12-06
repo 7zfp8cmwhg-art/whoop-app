@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="atlas-build" content="103-2026-12-06a">
+<meta name="atlas-build" content="104-2026-12-06b">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -10324,15 +10324,19 @@ async function pullState(preferServer,_try){if(!syncTok())return;
   })();
   _pulling=run;try{await run;}finally{if(_pulling===run)_pulling=null;}
 }
-let _pushT=0;
-function pushStateDebounced(){if(!syncTok())return;clearTimeout(_pushT);_pushT=setTimeout(function w(){if(typeof _rBusy==='function'&&_rBusy()){_pushT=setTimeout(w,2000);return;}pushStateNow();},8000);}
+let _pushT=0,_pushLast=0;
+// 6.12.: Cloudflare erlaubt ~1000 Schreibvorgaenge am Tag. Automatische Uploads hoechstens alle 15 min
+// (vorher nach jeder Band-Uebertragung) — sonst ist das Tageslimit weg und Withings & Co. scheitern.
+const PUSH_GAP=15*60e3;function _pushGap(){return Math.max(0,_pushLast+PUSH_GAP-Date.now());}
+function pushStateDebounced(){if(!syncTok())return;clearTimeout(_pushT);_pushT=setTimeout(function w(){if(typeof _rBusy==='function'&&_rBusy()){_pushT=setTimeout(w,2000);return;}pushStateNow();},Math.max(8000,_pushGap()));}
+function pushStateAuto(){if(_pushGap()>0){pushStateDebounced();return Promise.resolve();}return pushStateNow();}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&_pushT){clearTimeout(_pushT);_pushT=0;pushStateNow();}});
 let _pushing=null;
 async function pushStateNow(){if(!syncTok())return;
   if(window._atlasStale)return;          // neue App-Version geladen: dieser Tab rechnet alt und laedt nichts mehr hoch
   if(_pushing)return _pushing.then(()=>pushStateNow());     // nie zwei Uploads gleichzeitig
   if(_pulling){try{await _pulling;}catch(e){}if(_pushing)return _pushing.then(()=>pushStateNow());}
-  _pushing=(async()=>{setSyncState('saving');
+  _pushing=(async()=>{setSyncState('saving');_pushLast=Date.now();clearTimeout(_pushT);_pushT=0;
   try{
     // Schnellweg: hat das Konto noch genau unsere Basis-Revision, ist nichts zusammenzufuehren —
     // spart das Laden und Zerlegen von bis zu 3 MB auf dem Handy (blockierte Tipps)
@@ -14743,7 +14747,7 @@ async function _wFinishPending(){let pend=[];try{pend=JSON.parse(localStorage.ge
   const stored=await _wEpDb.load();const ks=pend.filter(k=>stored.has(k)).sort();
   if(ks.length){const agg=new WDayAgg(null,stored);ks.forEach(k=>{agg.touched.add(k);try{wFinalizeDay(agg,k,_wDayGen(k,wbleCfg().gen||4));}catch(e){}});
     wDeriveFrom(ks[0]);wUpdateVo2max();save();_wBleLog('Unterbrochenen Abgleich nachgerechnet: '+ks.join(', '));
-    if(syncTok()){try{await pushStateNow();}catch(e){}}}
+    if(syncTok()){try{await pushStateAuto();}catch(e){}}}
   try{localStorage.removeItem(LS_WPEND);}catch(e){}return ks.length;}
 async function _wDrain(first){
   const gen=WBLE.gen;
@@ -14822,7 +14826,7 @@ async function _wDrain(first){
   save();
   const tCalc=Date.now()-t1,t2=Date.now();
   // sofort ins Konto, damit das Handy es beim naechsten Oeffnen hat
-  if(d.records&&syncTok()){try{await pushStateNow();}catch(e){}}
+  if(d.records&&syncTok()){try{await pushStateAuto();}catch(e){}}
   _wBleLog('Abgleich: '+d.records+' Messungen · lesen '+(tDrain/1000).toFixed(1)+' s'+(d.early?' (Ende erkannt)':d.lost?' (abgerissen)':' (Leerlauf-Ende)')
     +' · rechnen '+(tCalc/1000).toFixed(1)+' s · hochladen '+((Date.now()-t2)/1000).toFixed(1)+' s');
   d.days=days.length;d.written=written;
@@ -15375,7 +15379,7 @@ async function _wAtlasIngest1(){
   save();
   try{await wHealNights();}catch(e){}
   _wBleLog('iOS-Daten übernommen: '+recs+' Messungen aus '+segs.length+' Teil(en)');
-  if(recs&&syncTok()){try{await pushStateNow();}catch(e){}}
+  if(recs&&syncTok()){try{await pushStateAuto();}catch(e){}}
   render();return recs;
 }
 async function _wSession(auto){

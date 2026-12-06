@@ -365,7 +365,8 @@ export default {
         const bmax = (await env.WHOOP_KV.get("build:" + em)) || "";
         if (bmax && bCmp(body.build, bmax) < 0) return json({ ok: false, error: "stale_build", reload: true, need: bmax }, 409);
         if (!bmax || bCmp(body.build, bmax) > 0) await env.WHOOP_KV.put("build:" + em, String(body.build || ""));
-        const raw = await env.WHOOP_KV.get("state:" + em);
+        // Merker der letzten Sicherung stehen als Metadaten am Stand (kein Extra-Schreibvorgang je Stunde)
+        const rs = await env.WHOOP_KV.getWithMetadata("state:" + em); const raw = rs && rs.value, smeta = (rs && rs.metadata) || {};
         let stored = null; try { stored = raw ? JSON.parse(raw) : null; } catch (e) {}
         // Gleichzeitige Uploads zweier Geraete: nur wer auf dem NEUESTEN Stand
         // aufbaut, darf schreiben (Revision hoeher als gespeichert). Sonst 409 —
@@ -381,11 +382,12 @@ export default {
         try {
           if (raw) {
             const iso = new Date().toISOString(), hk = "bak:" + em + ":" + iso.slice(0, 13), dk = "bakd:" + em + ":" + iso.slice(0, 10);
-            if (!(await env.WHOOP_KV.get("m" + hk))) { await env.WHOOP_KV.put(hk, raw, { expirationTtl: 2 * 86400 }); await env.WHOOP_KV.put("m" + hk, "1", { expirationTtl: 2 * 86400 }); }
-            if (!(await env.WHOOP_KV.get("m" + dk))) { await env.WHOOP_KV.put(dk, raw, { expirationTtl: 30 * 86400 }); await env.WHOOP_KV.put("m" + dk, "1", { expirationTtl: 30 * 86400 }); }
+            if (smeta.bh !== hk && !(await env.WHOOP_KV.get("m" + hk))) await env.WHOOP_KV.put(hk, raw, { expirationTtl: 2 * 86400 });
+            if (smeta.bd !== dk && !(await env.WHOOP_KV.get("m" + dk))) await env.WHOOP_KV.put(dk, raw, { expirationTtl: 30 * 86400 });
           }
         } catch (e) {}
-        await env.WHOOP_KV.put("state:" + em, str);
+        const iso2 = new Date().toISOString();
+        await env.WHOOP_KV.put("state:" + em, str, { metadata: { bh: "bak:" + em + ":" + iso2.slice(0, 13), bd: "bakd:" + em + ":" + iso2.slice(0, 10) } });
         try { await env.WHOOP_KV.put("rev:" + em, String(n_(body.state._srev))); } catch (e) {}
         const algo = n_(body.algo != null ? body.algo : request.headers.get("X-Atlas-Algo"));
         const reload = mg.maxAv > 0 && algo < mg.maxAv;   // Client rechnet mit aelterer Version (alte Clients senden nichts)
