@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="atlas-build" content="104-2026-12-06b">
+<meta name="atlas-build" content="105-2026-12-19a">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1254,8 +1254,46 @@ function day(d){d=d||curDate;if(!S.days[d])S.days[d]=defDay();return S.days[d]}
 function feelOf(dd){return dd&&dd.feel!=null&&(dd.feelSet||num(dd.feel)!==50)?num(dd.feel):null;}
 function dayRO(d){const x=S.days[d||curDate];if(!x)return defDay();if(!x.sleep||!x.recovery||!x.meals||!x.training||!x.stim||!x.protocol)return Object.assign(defDay(),x);return x;}
 // Backup: kompletten Datenstand als Datei sichern / wiederherstellen
-window.exportBackup=()=>{try{const blob=new Blob([JSON.stringify(S)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='atlas-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);flash("Backup exportiert");}catch(e){flash("Export fehlgeschlagen");}};
-window.importBackupFile=async(inp)=>{const f=inp&&inp.files&&inp.files[0];if(!f)return;try{const r=JSON.parse(await f.text());if(!r||!r.days){flash("Ungültige Backup-Datei");return;}S=Object.assign(defState(),r);save();flash("Backup wiederhergestellt");render();}catch(e){flash("Import fehlgeschlagen");}if(inp)inp.value="";};
+/* Datei an den Nutzer geben. Die iPhone-App (WKWebView) ignoriert a.download ohne Fehler — dort oeffnet das
+   Teilen-Menue ("In Dateien sichern", AirDrop). Teilen braucht einen frischen Tipp: ist er beim Vorbereiten
+   abgelaufen, fragt ein Fenster nach einem zweiten Tipp. Meldet nur Erfolg, wenn es einen gab. */
+let _expFile=null;
+function _expClose(){const r=document.getElementById('expRoot');if(r)r.remove();_expFile=null;}
+window.expClose=_expClose;
+async function _expShare(f){
+  try{await navigator.share({files:[f]});_expClose();flash('Datei übergeben');return true;}
+  catch(x){if(x&&x.name==='AbortError')return true;return false;}}
+window.expShareTap=async()=>{const f=_expFile;if(!f)return;if(!(await _expShare(f)))flash('Teilen nicht möglich');};
+function _expAsk(f){_expClose();_expFile=f;const r=document.createElement('div');r.id='expRoot';
+  r.style.cssText='position:fixed;inset:0;z-index:98;background:rgba(0,0,0,.6);display:flex;align-items:flex-end';
+  r.onclick=ev=>{if(ev.target===r)_expClose();};
+  r.innerHTML=`<div class="panel" role="dialog" aria-modal="true" style="width:100%;margin:0;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom))"><b style="font-size:17px">Die Datei ist fertig</b><div class="xs mut" style="margin:6px 0 16px;line-height:1.5">${(f.size/1048576).toFixed(1).replace('.',',')} MB. Wähle „In Dateien sichern“ oder AirDrop.</div><button style="width:100%" onclick="expShareTap()">Datei sichern</button><button class="ghost" style="width:100%;margin-top:8px" onclick="expClose()">Abbrechen</button></div>`;
+  document.body.appendChild(r);}
+async function giveFile(name,text,type){
+  type=type||'application/json';
+  const nat=_atlasNative(),touch=nat||(navigator.maxTouchPoints>1&&/iPhone|iPad|Macintosh|Android/.test(navigator.userAgent));
+  if(touch&&navigator.share){
+    const fs=[new File([text],name,{type}),new File([text],name+'.txt',{type:'text/plain'})];
+    const f=fs.find(x=>{try{return navigator.canShare&&navigator.canShare({files:[x]});}catch(e){return false;}});
+    if(f){if(!(await _expShare(f)))_expAsk(f);return true;}}
+  if(nat){flash('Dieses iPhone kann die Datei nicht teilen');return false;}
+  const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);flash('Datei gespeichert');return true;}
+/* Komplette Sicherung: alle Tage und Einstellungen, dazu die Rohmesswerte des Bandes (letzte Tage, liegen getrennt).
+   Ohne Zugangsschluessel und ohne Konto — die Datei wird weitergegeben. */
+const _expCfg=['whoopCfg','withingsCfg'];
+async function backupObj(){_lsFlush();
+  const o=JSON.parse(JSON.stringify(S));delete o.account;delete o.devKey;delete o.dev;
+  _expCfg.forEach(k=>{if(o[k])delete o[k].token;});
+  const x={v:2,at:new Date().toISOString(),build:APP_BUILD,walgo:WALGO_VER,bandTage:{}};
+  try{const b=await Promise.race([_wBandDump(),new Promise(r=>setTimeout(()=>r(null),2500))]);if(b)x.bandTage=b.days;else x.bandFehler='nicht gelesen';}catch(e){x.bandFehler=String(e&&e.message||e).slice(0,120);}
+  try{x.bandLog=JSON.parse(localStorage.getItem('atlas_blelog')||'[]');}catch(e){}
+  o._export=x;return o;}
+window.exportBackup=async()=>{try{flash('Sicherung wird erstellt…');const o=await backupObj();await giveFile('atlas-backup-'+todayStr()+'.json',JSON.stringify(o));}catch(e){flash('Export fehlgeschlagen: '+String(e&&e.message||e).slice(0,60));}};
+// Zugang dieses Geraets bleibt: Konto und Schluessel stehen nicht in der Datei
+function backupMerge(r,cur){const o=Object.assign(defState(),r);delete o._export;
+  ['account','devKey','dev'].forEach(k=>{if(cur[k]!=null)o[k]=cur[k];});
+  _expCfg.forEach(k=>{const t=cur[k]&&cur[k].token;if(t)o[k]=Object.assign({},o[k],{token:t});});return o;}
+window.importBackupFile=async(inp)=>{const f=inp&&inp.files&&inp.files[0];if(!f)return;try{const r=JSON.parse(await f.text());if(!r||!r.days||!r.profile){flash("Ungültige Backup-Datei");return;}S=backupMerge(r,S);save();flash("Backup wiederhergestellt");render();}catch(e){flash("Import fehlgeschlagen");}if(inp)inp.value="";};
 
 /* ============ GOALS / SUMS / MICROS ============ */
 // Ø eines WHOOP-Felds über die letzten 7 ABGESCHLOSSENEN Tage (ohne heute) → stabiler Morgenwert.
@@ -7405,7 +7443,7 @@ function vSettings(){
   html+=usageSection();
   // 8 Datensicherung
   html+=divlab("Datensicherung")+`
-    <div class="panel"><div class="xs mut" style="margin-bottom:11px">Mit Cloud-Sync liegen deine Daten zusätzlich im Konto. Nach einer Neuinstallation: zuerst anmelden. Extra-Sicherung: exportieren, zum Wiederherstellen importieren.</div>
+    <div class="panel"><div class="xs mut" style="margin-bottom:11px">Mit Cloud-Sync liegen deine Daten zusätzlich im Konto. Nach einer Neuinstallation: zuerst anmelden. Der Export enthält alle Tage, Einträge und Bandwerte. Konto und Zugangsschlüssel sind nicht dabei.</div>
       <div class="row" style="gap:8px"><button class="sec" onclick="exportBackup()">Backup exportieren</button><button class="sec" onclick="document.getElementById('impFile').click()">Backup importieren</button></div>
       <input id="impFile" type="file" accept="application/json,.json" style="display:none" onchange="importBackupFile(this)"></div>`;
   // 9 Developer (nur sichtbar, wenn Dev-Zugang aktiv)
@@ -7432,7 +7470,7 @@ window.devFoodTest=async()=>{const L=[];
   try{const u=await usdaSearch('chicken breast');L.push((u.length?'✓':'✗')+' USDA „chicken breast": '+(u.length?u.length+' Treffer':'0 (USDA_KEY / Worker prüfen)'));}catch(e){L.push('✗ USDA Fehler');}
   try{const b=await offBarcode('3017620422003');L.push((b?'✓':'✗')+' Barcode 3017620422003 (Nutella): '+(b?b.name+' ('+b.per100.kcal+' kcal, '+b.per100.p+'P/'+b.per100.c+'C/'+b.per100.f+'F)':'nicht gefunden'));}catch(e){L.push('✗ Barcode Fehler');}
   alert('Food-Pipeline-Test\n\n'+L.join('\n')+'\n\n(Foto-Vision separat testen: Mahlzeit fotografieren)');};
-window.devExportUsers=async()=>{try{const base=coachBase();if(!base){flash('Kein Backend');return;}const r=await fetch(base+"/admin/users",{headers:aiHeaders()});if(!r.ok){flash('Fehler '+r.status+(r.status===403?' — Dev-Zugang?':''));return;}const d=await r.json();const blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='atlas-nutzer-'+todayStr()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);flash((d.count||0)+' Nutzer exportiert');}catch(e){flash('Export fehlgeschlagen');}};
+window.devExportUsers=async()=>{try{const base=coachBase();if(!base){flash('Kein Backend');return;}const r=await fetch(base+"/admin/users",{headers:aiHeaders()});if(!r.ok){flash('Fehler '+r.status+(r.status===403?' — Dev-Zugang?':''));return;}const d=await r.json();await giveFile('atlas-nutzer-'+todayStr()+'.json',JSON.stringify(d,null,2));}catch(e){flash('Export fehlgeschlagen');}};
 window.devResetOnboarding=()=>{S.account=null;S.onboarded=false;S.profileDone=false;S.usageConfigured=false;S.dev=false;S.devKey='';save();render();if(typeof showAccount==='function')showAccount();};
 function usageRow(it,last){const on=usageOn(it.k),lk=it.locked;
   return `<div class="between" style="align-items:center;padding:9px 0${last?'':';border-bottom:1px solid var(--line)'}">
@@ -15602,16 +15640,16 @@ window.whoopBandSync=async()=>{
 
 /* Gespeicherte Epochen der letzten Tage als Datei — zum Nachpruefen der
    Schlaferkennung an echten Naechten. Bleibt lokal, bis du sie weitergibst. */
-window.whoopBandExport=async()=>{
+async function _wBandDump(){
   const st=await _wEpDb.load();
-  if(!st.size){flash('Keine gespeicherten Messwerte auf diesem Gerät');return;}
   const out={v:1,gen:wbleCfg().gen,days:{}};
   st.forEach((m,k)=>{out.days[k]=Array.from(m.values()).sort((a,b)=>a.t-b.t).map(e=>({t:e.t,
     hr:e.hrN?Math.round(e.hrSum/e.hrN*10)/10:0,hs:e.hrS,mg:(e.mags||[]).map(x=>Math.round(x*10000)/10000),
     za:e.za||null,rr:(e.recs||[]).map(r=>[r.ts,r.rr]),ppg:(e.ppg||[]).map(x=>[x.t,x.v])}));});
-  const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='atlas-band-naechte-'+todayStr()+'.json';
-  document.body.appendChild(a);a.click();a.remove();flash('Datei gespeichert (Downloads)');
+  return out;}
+window.whoopBandExport=async()=>{const out=await _wBandDump();
+  if(!Object.keys(out.days).length){flash('Keine gespeicherten Messwerte auf diesem Gerät');return;}
+  await giveFile('atlas-band-naechte-'+todayStr()+'.json',JSON.stringify(out));
 };
 /* Exportierte Messwerte wieder einspielen (atlas-band-naechte-*.json): die
    Naechte werden mit der aktuellen Rechnung neu ausgewertet — auch wenn die
@@ -18168,7 +18206,7 @@ function vWhoopBand(){
   if(w._slDiag){const g=w._slDiag,hm=t=>t?new Date(t*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'–';
     h+=`<div class="xs mut" style="margin-top:8px;line-height:1.55">Schlaf ${fmtH(w.sleepHours)} · eingeschlafen <b style="color:var(--mut2)">${hm(g.on)}</b> · aufgewacht <b style="color:var(--mut2)">${hm(g.off)}</b> · wach dazwischen ${g.wake!=null?g.wake+' min':'–'} · Einschlafdauer ${g.lat!=null?g.lat+' min':'–'}<br>Ruhezeit erkannt ${hm(g.w0)}–${hm(g.w1)} (${g.m==='hdcza'||g.m==='vanhees'?'Handgelenk-Winkel':'Bewegung je 30 s'}) · Phasen: Leicht ${fmtH(w.slLight)}, Tief ${fmtH(w.slDeep)}, REM ${fmtH(w.slRem)}</div>`;}
   h+=_wDiagHtml(cfg.lastDiag);
-  if(wTransport()==='web')h+=`<button class="ghost sm" style="margin-top:8px" onclick="whoopBandExport()">Messwerte der letzten Nächte exportieren</button>`;
+  h+=`<button class="ghost sm" style="margin-top:8px" onclick="whoopBandExport()">Messwerte der letzten Nächte exportieren</button>`;
   if(wTransport()==='web'&&!navigator.bluetooth.getDevices)h+=`<div class="xs" style="margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:var(--panel2);line-height:1.5"><b>Automatisch verbinden:</b> Chrome erlaubt das erst mit einer Einstellung. Öffne <span style="user-select:all;font-family:monospace">chrome://flags/#enable-web-bluetooth-new-permissions-backend</span>, stell auf „Enabled", starte Chrome neu und wähl das Band einmal aus. Danach verbindet es sich nach jedem Neuladen und Neustart von selbst.</div>`;
   h+=`<label class="ghost sm" style="display:inline-block;margin-top:8px;margin-left:6px;cursor:pointer">Messwerte-Datei einspielen<input type="file" accept=".json" style="display:none" onchange="whoopBandImportFile(this)"></label>`;
   {const lg=whoopBleLog().slice(-40).reverse();if(lg.length)h+=`<details style="margin-top:10px"><summary class="xs mut" style="cursor:pointer">Verbindungs-Protokoll (${lg.length})</summary><pre class="xs mut" style="white-space:pre-wrap;max-height:220px;overflow:auto;margin-top:6px">${escapeHtml(lg.join('\n'))}</pre></details>`;}
@@ -18295,7 +18333,7 @@ ${bl?`<h2>Laborwerte (jeweils letzter Wert)</h2><table><tr class="m"><td>Marker<
 ${ecg?`<h2>EKG-Aufzeichnungen (90 Tage)</h2><ul>${ecg}</ul>`:''}
 </body></html>`;
   const name='Gesundheitsbericht-'+today+'.html';
-  try{const f=new File([html],name,{type:'text/html'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Gesundheitsbericht'});return;}}catch(x){if(x&&x.name==='AbortError')return;}
+  try{const f=new File([html],name,{type:'text/html'});if(_atlasNative()){await giveFile(name,html,'text/html');return;}if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Gesundheitsbericht'});return;}}catch(x){if(x&&x.name==='AbortError')return;}
   try{const u=URL.createObjectURL(new Blob([html],{type:'text/html'})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);flash('Bericht gespeichert');}catch(x){flash('Export fehlgeschlagen');}};
 const VIEWS={health:vHealthHub,whoopimport:()=>backConn()+vh("WHOOP-Verlauf","Datenexport hochladen")+whoopHistPanel(),dash:vDash,hpcoach:vHPCoach,food:vFood,settings:vSettings,train:vTrain,profile:vProfile,goals:vGoals,trainset:vTrainSet,whoop:vWhoop,connections:vConnections,withings:vWithings,healthkit:vHealthKit,whoopband:vWhoopBand,nutri:vNutri,stim:vStim,spm:vSPM,micros:vMicros,suggest:vSuggest,supp:vSupp,pep:vPep,meds:vMeds,hair:vHair,rec:vRec,blood:vHealth,journal:vJournal,history:vHistory,coach:vCoach};
 /* Neuzeichnen nie unter dem Finger: Kommt ein Neuzeichnen aus dem Hintergrund
@@ -18372,7 +18410,7 @@ function updateDateLabel(){
   const g=$("#tbGreet");if(g)g.textContent=greeting();
 }
 function greeting(){const h=new Date().getHours();return h<12?'Guten Morgen':h<18?'Guten Tag':'Guten Abend';}
-function flash(msg){const f=e("div",{style:"position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:99;background:var(--txt);color:var(--bg);font-weight:700;padding:11px 20px;border-radius:999px;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)"},msg);document.body.appendChild(f);setTimeout(()=>f.remove(),1200)}
+function flash(msg){const f=e("div",{role:"status",style:"position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:99;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;line-height:1.35;pointer-events:none;background:var(--txt);color:var(--bg);font-weight:700;padding:11px 20px;border-radius:22px;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)"},msg);document.body.appendChild(f);setTimeout(()=>f.remove(),Math.min(4000,Math.max(1400,String(msg).length*55)))}
 
 function applyTheme(){if(document.body)document.body.classList.toggle('dark',S.theme!=='light');}
 window.toggleTheme=()=>{S.theme=(S.theme==='dark')?'light':'dark';save();applyTheme();render();};
