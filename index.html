@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="atlas-build" content="107-2026-12-19c">
+<meta name="atlas-build" content="108-2026-12-19d">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1336,7 +1336,7 @@ const WEIGHTRATE_RANGE={aggrcut:[-1.5,-0.7],cut:[-1.0,-0.5],leancut:[-0.6,-0.25]
 // Selbstschätzung Muskel vs. Körperfett: 14-Tage-Gewichtstrend in %/Woche vs. realistische Spanne fürs aktuelle Ziel.
 function weightTrendCheck(){
   const sl=_bodySlope(14),p=S.profile,w=num(p.weight);if(!sl||sl.points<5||sl.spanDays<8||!w)return null;
-  const pctWeek=(sl.slope*7/w)*100,range=WEIGHTRATE_RANGE[p.goal]||WEIGHTRATE_RANGE.maintain;
+  const pctWeek=(sl.slope*7/w)*100,range=WEIGHTRATE_RANGE[goalAt(curDate)]||WEIGHTRATE_RANGE.maintain;
   const bulking=range[1]>0,cutting=range[0]<0&&range[1]<=0;
   let status,msg;const gl=range[0]===-0.25?'Halten':cutting?'Abnehmen':'Aufbau';
   // Falsche Richtung zuerst: "langsamer zunehmen" waere falsch, wenn das Gewicht faellt
@@ -1356,6 +1356,8 @@ const RATE_EVERY=10,RATE_STEP=150,RATE_MAX=500;
 function _rateAdj(){
   const b=bodyState(),p=S.profile,today=curDate===todayStr();
   let R=b.rateAdj;
+  // Abgeschlossene Stage-Abschnitte behalten ihre Korrektur von damals
+  if(!today){const L=stgLog(),e=stgRaw(curDate);if(L.length&&e!==L[L.length-1]){let v=0;((e?e.ra:(S.stage.pre||{}).ra)||[]).forEach(x=>{if(x.d<=curDate)v=x.v;});return {v,next:null};}}
   if(!R||R.g!==p.goal){if(!today)return {v:0,next:null};R=b.rateAdj={g:p.goal,c:curDate,h:[]};}
   const at=d=>{let v=0;(R.h||[]).forEach(x=>{if(x.d<=d)v=x.v;});return v;};
   if(!today)return {v:at(curDate),next:null};
@@ -1375,6 +1377,60 @@ function _rateAdj(){
   }
   return {v:at(curDate),next:RATE_EVERY-since,last:R.h.length?R.h[R.h.length-1]:null};
 }
+/* ============ STAGE: Cut -> Aufbau -> Mini-Cut -> Aufbau ... (19.12., Plan des Nutzers) ============
+   S.stage={pre:{goal,ra},log:[{ph,from,beg,w0,bf0,...}]}. Jede Aenderung ist ein neuer Eintrag ab HEUTE: Ziele vergangener Tage bleiben, wie sie waren.
+   Werte aus dem Plan: Cut = lb x 15 - 300 bis 12 % KFA; Aufbau = Verbrauch + 200 bis 300, 6 Monate, hoechstens +1 % KFA im Monat;
+   Mini-Cut = 1 Monat, 4 bis 5 lb; Protein 0,8 g/lb. Mini-Cut-Defizit rechnerisch aus Kilo und Tagen. Carb-Cycling: eigene Regel,
+   Kraft- und Ruhetage gleichen sich ueber die Woche aus. */
+const LB_KG=2.2046,STG={cut:{n:'Cut',g:'leancut',nx:'bulk',s:'Fett runter'},bulk:{n:'Aufbau',g:'leanbulk',nx:'mini',s:'Muskeln aufbauen'},mini:{n:'Mini-Cut',g:'cut',nx:'bulk',s:'Kurz Fett runter'},halt:{n:'Halten',g:'recomp',nx:'bulk',s:'Gewicht halten'}};
+const STG_DEF={cut:{def:300,bfT:12},bulk:{sur:250,mon:6},mini:{kg:2,days:30},halt:{wk:null}},STG_T={kraft:'Krafttraining',cardio:'Cardio',ruhe:'Ruhetag'};
+function stgLog(){const s=S.stage;return s&&Array.isArray(s.log)?s.log:[];}
+function stgRaw(d){let r=null;stgLog().forEach(e=>{if(e.from<=d)r=e;});return r;}
+function stageAt(d){const e=stgRaw(d||curDate);return e&&STG[e.ph]?e:null;}
+function goalAt(d){const L=stgLog(),p=S.profile;if(!L.length)return p.goal;const e=stgRaw(d);if(!e)return (S.stage.pre&&S.stage.pre.goal)||p.goal;return STG[e.ph]?STG[e.ph].g:(e===L[L.length-1]?p.goal:e.goal||p.goal);}
+// Gewicht: Mittel der letzten 7 Tage. Koerperfett: Median der letzten 5 Messungen in 30 Tagen (die Waage schwankt stark)
+function stgBody(d){const b=bodyState(),p=S.profile,ago=n=>{const x=dayDate(d);x.setDate(x.getDate()-n);return todayStr(x);},W=b.wt.filter(x=>x.d<=d&&num(x.v)>0),w7=W.filter(x=>x.d>ago(7)),F=b.bf.filter(x=>x.d<=d&&x.d>ago(30)&&num(x.v)>0).slice(-5);
+  return {w:Math.round((w7.length?w7.reduce((a,x)=>a+num(x.v),0)/w7.length:W.length?num(W[W.length-1].v):num(p.weight))*10)/10,bf:F.length?Math.round(_med(F.map(x=>num(x.v)))*10)/10:(num(p.bodyFat)||null),nb:F.length};}
+function stgDelta(e,tdee,bmr){const raw=e.ph==='halt'?tdee:e.ph==='bulk'?tdee+num(e.sur):e.ph==='mini'?tdee-num(e.kg)*KCAL_PER_KG/Math.max(7,num(e.days)):Math.min(num(e.w0)*LB_KG*15-num(e.def),tdee-num(e.def));return Math.round(Math.max(bmr,raw)-tdee);}
+// Was fuer ein Tag: eingetragenes Krafttraining zaehlt vor der Markierung
+function stgDayType(d){const x=S.days[d||curDate];if(!x)return null;if(_workSets(x)>0||x.dayPlan==='kraft')return 'kraft';if(x.dayPlan==='cardio'||cardioDayInfo(d||curDate).has)return 'cardio';return x.restDay||x.dayPlan==='ruhe'?'ruhe':null;}
+function stgCarb(e,c,t){const n=clamp(num(e.td)||5,1,6),gap=c*num(e.cc),r=v=>Math.round(v/5)*5;return t==='kraft'?r(gap*(7-n)/7):t==='ruhe'?-r(gap*n/7):0;}
+function stgState(e,d){const b=stgBody(d),day=Math.max(1,Math.round((dayDate(d)-dayDate(e.beg))/864e5)+1);let wT,bfT=num(e.bfT)||null,days;
+  if(e.ph==='bulk'){days=Math.round(num(e.mon)*30.4);wT=num(e.wT)||num(e.w0)+num(e.sur)*days/KCAL_PER_KG;}
+  else if(e.ph==='mini'){days=num(e.days);wT=num(e.w0)-num(e.kg);}
+  else if(e.ph==='halt'){days=num(e.wk)?Math.round(num(e.wk)*7):null;wT=num(e.w0);}
+  else{wT=e.bf0?num(e.w0)*(1-num(e.bf0)/100)/(1-bfT/100):null;days=wT!=null&&wT<e.w0?Math.max(7,Math.round((e.w0-wT)*KCAL_PER_KG/Math.max(200,-(g=>stgDelta(e,g.tdee,g.bmr))(goalsFor(todayStr()))))):null;}
+  wT=wT==null?null:Math.round(wT*10)/10;const bOk=b.nb>=3&&b.bf!=null;let done=null;
+  if(e.ph==='cut'){if(bOk&&b.bf<=bfT)done='Dein Körperfett ist bei '+fmtDe(b.bf)+' %.';}
+  else if(e.ph==='bulk'){if(bOk&&bfT&&b.bf>=bfT)done='Dein Körperfett ist bei '+fmtDe(b.bf)+' %.';else if(b.w>=wT)done='Du hast '+fmtDe(b.w)+' kg erreicht.';else if(day>days)done='Die '+fmtDe(e.mon)+' Monate sind um.';}
+  else if(e.ph==='halt'){if(days&&day>days)done='Die '+fmtDe(e.wk)+' Wochen sind um.';}
+  else if(b.w<=wT)done='Du hast '+fmtDe(b.w)+' kg erreicht.';else if(day>days)done='Die '+days+' Tage sind um.';
+  let end=null;if(days){const x=dayDate(e.beg);x.setDate(x.getDate()+days);end=todayStr(x);}
+  const pr=e.ph==='cut'?(e.bf0>bfT&&b.bf!=null?(e.bf0-b.bf)/(e.bf0-bfT):0):days?day/days:0;
+  return Object.assign(b,{day,days,end,wT,bfT,done,prog:Math.round(clamp(done?1:pr,0,1)*100)});}
+// Neue Phase bauen (ohne zu speichern), Startwerte = heute
+function stgMake(ph,ch){const t=todayStr(),b=stgBody(t),o=stageAt(t),e=Object.assign({ph,from:t,beg:t,w0:b.w,bf0:b.bf,prot:0.8,cc:0.3,td:trainTargetDays()},o?{prot:o.prot,cc:o.cc}:{},STG_DEF[ph],ch||{});
+  if(ph==='bulk'&&!e.bfT&&b.bf!=null)e.bfT=Math.round((b.bf+num(e.mon))*2)/2;return e;}
+function _stgPush(e){const L=stgLog(),b=bodyState(),p=S.profile,t=todayStr(),h=JSON.parse(JSON.stringify((b.rateAdj&&b.rateAdj.h)||[]));
+  if(!L.length)S.stage={pre:{goal:p.goal,ra:h},log:[]};const l=S.stage.log,last=l[l.length-1];
+  if(last&&last.from===t)l.pop();else if(last){last.ra=h;if(!STG[last.ph])last.goal=p.goal;}
+  e.from=t;delete e.ra;l.push(e);}
+function _stgSwitch(e,goal){_stgPush(e);S.profile.goal=goal;bodyState().rateAdj={g:goal,c:todayStr(),h:[]};}
+window.stgStart=ph=>{if(!STG[ph])return;_stgSwitch(stgMake(ph),STG[ph].g);stgPick=null;save();flash('Ab jetzt: '+STG[ph].n);render();window.scrollTo(0,0);};
+window.stgStop=()=>{const o=stageAt(todayStr());if(!o||!confirm('Plan beenden? Danach gilt wieder dein Ziel aus den Einstellungen.'))return;_stgSwitch({ph:null},(S.stage.pre&&S.stage.pre.goal)||'recomp');save();flash('Plan beendet');render();window.scrollTo(0,0);};
+function stgEdit(ch){const e=stageAt(todayStr());if(!e)return false;if(e.from===todayStr())Object.assign(e,ch);else _stgPush(Object.assign({},e,ch));return true;}
+window.stgSave=()=>{const e=stageAt(todayStr());if(!e)return;const v=(id,a,b,o)=>{const x=$('#'+id);if(!x)return o;const n=parseFloat(String(x.value).replace(',','.'));return isFinite(n)?clamp(n,a,b):o;},ch={};
+  if(e.ph==='bulk'){ch.sur=v('sg_sur',100,500,e.sur);ch.mon=v('sg_mon',1,12,e.mon);ch.bfT=v('sg_bf',6,30,e.bfT);ch.wT=$('#sg_wt')&&String($('#sg_wt').value).trim()===''?null:v('sg_wt',40,200,e.wT);}
+  else if(e.ph==='cut'){ch.def=v('sg_def',100,700,e.def);ch.bfT=v('sg_bf',8,30,e.bfT);}
+  else if(e.ph==='halt')ch.wk=String(($('#sg_wk')||{}).value||'').trim()===''?null:v('sg_wk',1,52,e.wk);
+  else{ch.kg=v('sg_kg',0.5,4,e.kg);ch.days=Math.round(v('sg_days',14,60,e.days));}
+  ch.prot=Math.round(v('sg_pr',1.2,3.3,e.prot*LB_KG)/LB_KG*1000)/1000;if(Math.abs(ch.prot-e.prot)<0.03)ch.prot=e.prot;ch.cc=v('sg_cc',0,0.6,e.cc);ch.td=Math.round(v('sg_td',2,6,e.td));
+  const bd=$('#sg_beg')&&$('#sg_beg').value;if(/^\d{4}-\d\d-\d\d$/.test(bd||'')&&bd<=todayStr()&&bd!==e.beg){const b=stgBody(bd);ch.beg=bd;ch.w0=b.w;ch.bf0=b.bf;}
+  S.profile.trainDays=ch.td;stgEdit(ch);save();flash('Gespeichert. Gilt ab heute.');render();};
+window.stgMark=(t,d)=>{const k=d||curDate,x=day(k);if(t!=='kraft'&&_workSets(x)>0){flash('Krafttraining ist schon eingetragen');return;}
+  if(x.dayPlan===t||(t==='ruhe'&&!x.dayPlan&&x.restDay)){delete x.dayPlan;x.restDay=false;}else{x.dayPlan=t;x.restDay=t==='ruhe';}save();render();};
+window.openStage=()=>{coachTab='stage';active='hpcoach';render();window.scrollTo(0,0);};
+let stgPick=null;window.stgChoose=p=>{const o=stageAt(todayStr());stgPick=o&&o.ph===p?null:p;render();};
 function goals(){return memo('goals|'+curDate,_goals);}
 // Ziele eines BESTIMMTEN Tages (Aktivitaet/Training dieses Tages) — vergangene
 // Tage wurden sonst mit den heutigen Zielen bewertet und aenderten sich taeglich
@@ -1395,17 +1451,19 @@ function _goals(){
   if(ad&&ad.conf>0&&ad.tdee){const adT=clamp(ad.tdee,formulaTDEE*0.8,formulaTDEE*1.4);conf=ad.conf;rawTDEE=Math.round((1-conf)*formulaTDEE+conf*adT);source='adaptive';}
   const tdee=_smoothTDEE(rawTDEE);
   const activeBurn=tdee-bmr;
-  const gp=GOAL_PCT[p.goal];const goalPct=gp==null?0:gp;
-  const goalDelta=Math.round(tdee*goalPct);
+  const goal=goalAt(curDate),stg=stageAt(curDate),gp=GOAL_PCT[goal];let goalPct=gp==null?0:gp;
+  const goalDelta=stg?stgDelta(stg,tdee,bmr):Math.round(tdee*goalPct);if(stg)goalPct=goalDelta/tdee;
   const ra=_rateAdj();
-  const kcal=Math.round(tdee+goalDelta+ra.v);
+  let kcal=Math.round(tdee+goalDelta+ra.v);
   const bf=num(p.bodyFat),leanW=(p.weight>0&&bf>=4&&bf<=50)?p.weight*(1-bf/100):p.weight; // Magermasse fürs Protein-Ziel, wie schon beim Grundumsatz — bei bekanntem Körperfett praeziser als Gesamtgewicht
-  const protein=Math.round(leanW*(goalPct<0||p.goal==='recomp'?2.3:2.0)); // Recomp braucht cut-Niveau Protein (Ziel laut GOAL_OPTS: "Koerperfett runter, Muskel hoch")
+  const protein=stg?Math.round(p.weight*LB_KG*num(stg.prot||0.8)):Math.round(leanW*(goalPct<0||goal==='recomp'?2.3:2.0)); // Recomp braucht cut-Niveau Protein (Ziel laut GOAL_OPTS: "Koerperfett runter, Muskel hoch")
   const fatFloorPct=Math.round(kcal*0.25/9); // Mindestens ~25% der Kalorien aus Fett — sonst rutscht der Fett-Anteil bei hohen Kalorienzielen (Aufbau) unter die uebliche Untergrenze fuer Hormonproduktion
   const fat=Math.max(Math.round(p.weight*0.9),fatFloorPct);
-  const carbs=Math.max(0,Math.round((kcal-protein*4-fat*9)/4));
+  let carbs=Math.max(0,Math.round((kcal-protein*4-fat*9)/4));
+  // Stage: Carbs je nach Tag verschieben, Protein und Fett bleiben
+  const avgKcal=kcal,avgCarbs=carbs,dayType=stg?stgDayType(curDate):null,cyc=stg?stgCarb(stg,carbs,dayType):0;carbs+=cyc;kcal+=cyc*4;
   const water=Math.round(p.weight*38+Math.max(0,activeBurn)*0.55); // 38 ml/kg Basis + ~0,55 ml je aktiver kcal (Schweißverlust)
-  return {bmr,tdee,kcal,protein,carbs,fat,water,activeBurn,goalDelta,goalPct,activitySource:source,adaptiveConf:Math.round(conf*100),bmrMethod:(num(p.bodyFat)>=4&&num(p.bodyFat)<=50)?'katch':'mifflin',blendF:Math.round(blendF*100)/100,rateAdj:ra.v,rateNext:ra.next,rateLast:ra.last||null,rateWait:!!ra.wait,formulaTDEE};
+  return {stage:stg?stg.ph:null,dayType,cyc,avgKcal,avgCarbs,bmr,tdee,kcal,protein,carbs,fat,water,activeBurn,goalDelta,goalPct,activitySource:source,adaptiveConf:Math.round(conf*100),bmrMethod:(num(p.bodyFat)>=4&&num(p.bodyFat)<=50)?'katch':'mifflin',blendF:Math.round(blendF*100)/100,rateAdj:ra.v,rateNext:ra.next,rateLast:ra.last||null,rateWait:!!ra.wait,formulaTDEE};
 }
 // Uhrzeit einer Mahlzeit: beim Eintragen fuer HEUTE der Moment des Eintragens;
 // bei Nachtraegen fuer andere Tage unbekannt (nie eine geratene Zeit)
@@ -2412,7 +2470,7 @@ function trainFreqStats(d){const now=dayDate(d||curDate),ts=todayStr();let T=0,R
   for(let i=0;i<7;i++){const x=new Date(now);x.setDate(now.getDate()-i);const k=todayStr(x);if(k>ts)continue;const dd=S.days[k],sets=dd?_workSets(dd):0;
     if(sets>0){T++;const q=trainingDayScore(k);if(q!=null){qsum+=q;qn++;}}else if(dd&&dd.restDay)R++;}
   return {T,R,quality:qn?qsum/qn:null,target:trainTargetDays()};}
-window.toggleRestDay=function(d){const k=d||curDate;const dd=day(k);if(_workSets(dd)>0){flash('An Trainingstagen kein Rest-Day');return;}dd.restDay=!dd.restDay;save();flash(dd.restDay?'Als Rest-Day markiert':'Rest-Day entfernt');render();};
+window.toggleRestDay=function(d){const k=d||curDate;const dd=day(k);if(_workSets(dd)>0){flash('An Trainingstagen kein Rest-Day');return;}dd.restDay=!dd.restDay;if(dd.restDay)dd.dayPlan='ruhe';else delete dd.dayPlan;save();flash(dd.restDay?'Als Rest-Day markiert':'Rest-Day entfernt');render();};
 // Kurze Erklärung, wie der heutige Trainings-Score zustande kommt
 function trainTodayCaption(){const dd=day(),k=curDate;
   const restCap=()=>`Kein Trainings-Score. Der Tag zählt nicht in den Atlas Overall.`;
@@ -3480,7 +3538,7 @@ function vDash(){
   </div></div>`;
   if(scoreInfo)html+=scoreInfoModal(v,s);
   html+=lostGapBanner();
-  html+=illnessBanner()+shiftBanner()+bpReminder();
+  html+=illnessBanner()+shiftBanner()+stgDoneNote()+bpReminder();
   html+=`<div class="status">
     ${curDate===todayStr()?`<span class="schip" id="dashLive">${_wLiveChip()}</span>`:''}
     <span class="schip">HRV <b>${hrvT.v!=null?fmtDe(Math.round(num(hrvT.v)))+' ms'+trendArrow(hrvT.v,wBaseline('hrvMs',curDate,30)):'–'}</b></span>
@@ -4168,9 +4226,10 @@ function kcalBreakdown(){
   h+=row('•','var(--mut2)','Grundverbrauch · BMR','Was dein Körper in völliger Ruhe verbraucht — Herz, Atmung, Zellerhalt. '+(g.bmrMethod==='katch'?'Aus deiner Magermasse (Katch-McArdle, über Körperfett).':'Aus Größe, Gewicht & Alter (Mifflin-St-Jeor).'),g.bmr);
   h+=row('+','var(--blue)','Aktivität & Training',srcTxt+'. Training ist enthalten, keine Doppelzählung.','+'+g.activeBurn,'var(--blue)');
   h+=row('=','var(--txt)','Gesamtverbrauch · TDEE','Alles zusammen — so viel verbrennst du im Tagesschnitt.',g.tdee);
-  h+=row(gd<0?'−':gd>0?'+':'=',gc,'Ziel · '+goalLabel(S.profile.goal),(Math.round(g.goalPct*100))+' % '+(gd<0?'Defizit für Fettabbau':gd>0?'Überschuss für Aufbau':'ausgeglichen'),(gd>0?'+':'')+gd,gc);
+  h+=row(gd<0?'−':gd>0?'+':'=',gc,g.stage?'Stage · '+STG[g.stage].n:'Ziel · '+goalLabel(S.profile.goal),(Math.round(g.goalPct*100))+' % '+(gd<0?'Defizit für Fettabbau':gd>0?'Überschuss für Aufbau':'ausgeglichen'),(gd>0?'+':'')+gd,gc);
   {const ra=g.rateAdj||0,nx=g.rateNext,lt=g.rateLast;
    h+=row(ra<0?'−':ra>0?'+':'=',ra?'var(--orange)':'var(--mut)','Tempo-Korrektur',(ra?'Dein Gewichtstrend lag '+(lt?'bei '+(lt.pct>0?'+':'')+lt.pct+' % pro Woche, ':'')+'außerhalb der Zielspanne. ':'Dein Gewichtstrend passt oder ist noch offen. ')+'Prüfung alle 10 Tage'+(nx===0?', wartet auf mehr Wiegungen.':nx!=null?', nächste in '+nx+' Tagen.':'.'),(ra>0?'+':'')+ra,ra?'var(--orange)':null);}
+  if(g.stage)h+=row(g.cyc<0?'−':g.cyc>0?'+':'=',g.cyc?'var(--purple)':'var(--mut)','Carb-Cycling',g.dayType?'Heute: '+STG_T[g.dayType]+'. '+(g.cyc?(g.cyc>0?'+':'−')+Math.abs(g.cyc)+' g Carbs.':'Carbs wie im Wochenschnitt.'):'Für heute ist noch nichts markiert.',(g.cyc>0?'+':'')+g.cyc*4,g.cyc?'var(--purple)':null);
   h+=`</div>`;
   h+=`<div class="calc-total"><div class="between" style="align-items:flex-end"><div><div class="lab">Dein Kalorienziel</div><div class="xs mut" style="margin-top:3px">zugeschnitten auf dein Profil & deine Woche</div></div><b class="serif-it" style="font-size:36px;line-height:.9;color:var(--txt)">${g.kcal}</b></div>
     <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:14px">
@@ -4187,8 +4246,8 @@ function vGoals(){
   html+=`<div class="panel coach-panel"><div class="between"><div><div class="sm">Zugeschnitten auf <b>${p.weight} kg · ${p.height} cm · ${p.age} J</b> und deine Trainingswoche.</div><div class="xs mut" style="margin-top:4px">Ändert sich automatisch mit Profil & Atlas-Daten.</div></div><button class="sec sm flex0" onclick="go('profile')">Profil ›</button></div></div>`;
   const goalSel2=GOAL_OPTS.map(g=>`<option value="${g[0]}"${p.goal===g[0]?' selected':''}>${g[1]} — ${g[2]}</option>`).join('');
   html+=`<div class="panel" style="margin-top:12px"><div class="lab" style="margin-bottom:8px">Dein Ziel</div>
-    <select id="g_goal" onchange="setGoalMode(this.value)">${goalSel2}</select>
-    <div class="xs mut" style="margin-top:6px;line-height:1.5">Bestimmt Kalorien- und Makro-Ziele (Aufbau, Halten, Definieren).</div></div>`;
+    ${stageAt(todayStr())?`<div class="between" style="gap:12px"><div><b>${STG[stageAt(todayStr()).ph].n}</b><div class="xs mut" style="margin-top:3px;line-height:1.5">Dein Ziel kommt aus Stage.</div></div><button class="sec sm flex0" style="min-height:44px" onclick="openStage()">Stage öffnen</button></div></div>`:`<select id="g_goal" onchange="setGoalMode(this.value)">${goalSel2}</select>
+    <div class="xs mut" style="margin-top:6px;line-height:1.5">Bestimmt Kalorien- und Makro-Ziele (Aufbau, Halten, Definieren).</div></div>`}`;
   html+=kcalBreakdown();
   return html;
 }
@@ -4219,7 +4278,7 @@ function vTrainSet(){
   html+=`<div class="panel" style="margin-top:10px"><div class="between" style="align-items:center"><div style="flex:1;min-width:0"><div class="lab">Training nachtragen</div><div class="xs mut" style="margin-top:3px">Einheit manuell ergänzen oder korrigieren</div></div><button class="sec sm flex0" onclick="go('train');trainGo('nachtragen')">Öffnen</button></div></div>`;
   return html;
 }
-window.tsSetDays=function(v){S.profile.trainDays=num(v)||5;save();flash('Trainingsfrequenz gespeichert');render();};
+window.tsSetDays=function(v){S.profile.trainDays=num(v)||5;stgEdit({td:trainTargetDays()});save();flash('Trainingsfrequenz gespeichert');render();};
 window.tsSetCardio=function(v){S.cardioDaysTarget=num(v);save();flash('Cardio-Ziel gespeichert');render();};
 function vWhoop(){
   return backConn()+vh("Verbindung","WHOOP")+whoopPanel();
@@ -5904,6 +5963,7 @@ function vNutri(){
     <hr class="hdiv" style="margin:17px 0 4px">
     ${macros.map(([n,a,t,c])=>`<div class="between" style="margin-top:12px"><span class="lab" style="color:${c};font-weight:700">${n}</span><span class="sm mut">${Math.round(a)} / ${t}g <b class="serif-it" style="color:${c};font-size:17px;margin-left:6px">${t?Math.round(a/t*100):0}%</b></span></div>${barS(t?a/t*100:0,c)}`).join('')}
     <div class="xs" style="margin-top:14px"><a onclick="go('goals')" style="cursor:pointer;color:var(--purple);font-weight:600">Berechnung ansehen ›</a></div>
+    ${g.stage?`<button class="sec sm" style="width:100%;margin-top:12px;min-height:44px" onclick="openStage()">${STG[g.stage].n} · ${g.dayType?STG_T[g.dayType]+(g.cyc?': '+(g.cyc>0?'+':'−')+Math.abs(g.cyc)+' g Carbs':''):'Was machst du heute?'} ›</button>`:''}
   </div>`;
   html+=energyCard();
   html+=sh("01","Essen loggen");
@@ -6638,7 +6698,7 @@ function coachBasicsIntro(){
 }
 function coachSubnav(){
   const areas=S.coachAreas||[];
-  const tabs=[["chat","Coach"],["basics","Basics"]].concat(areas.filter(k=>k!=='pep'&&k!=='med'&&k!=='hair').map(k=>{const a=COACH_AREAS.find(x=>x.k===k);return [k,a?a.t:k];}));
+  const tabs=[["chat","Coach"],["basics","Basics"],["stage","Stage"]].concat(areas.filter(k=>k!=='pep'&&k!=='med'&&k!=='hair').map(k=>{const a=COACH_AREAS.find(x=>x.k===k);return [k,a?a.t:k];}));
   let html=`<div class="row tabscroll" style="gap:8px;margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;align-items:center">`;
   tabs.forEach(([k,l])=>html+=`<button class="chip flex0 ${coachTab===k?'on':''}" onclick="setCoachTab('${k}')">${l}</button>`);
   html+=`<button class="chip flex0" style="margin-left:auto;padding:10px 13px;font-size:16px" title="Bereiche ändern" onclick="coachOpenPicker()">☰</button></div>`;
@@ -7420,18 +7480,75 @@ function vHealthHub(){
   if(healthTab==="labor")return h+vHealth(true);
   return h+heartPage();
 }
+/* ---- STAGE ---- */
+const _stgD=(k,y)=>dayDate(k).toLocaleDateString('de-DE',Object.assign({day:'numeric',month:'long'},y?{year:'numeric'}:{})),_stgN=v=>Math.round(v).toLocaleString('de-DE');
+function stgSwitchBar(on,cur){return `<div class="lab" style="margin:0 2px 8px">${cur?'Ab jetzt':'Phase wählen'}</div><div class="dateseg lab-seg" role="group" aria-label="Phase">${Object.keys(STG).map(k=>`<button class="${on===k?'on':''}" style="min-height:48px;padding:9px 6px" aria-pressed="${on===k}" onclick="stgChoose('${k}')">${STG[k].n}</button>`).join('')}</div>`;}
+/* Zeitplan: was war, was laeuft, was nach der Vorlage kommt. Daten rechnen ab dem Ende der laufenden Phase; wechselt der Nutzer frueher, verschiebt sich alles. */
+function stgPlan(e,s){const G=[];stgLog().forEach(x=>{const l=G[G.length-1];if(l&&l.ph===x.ph&&l.beg===x.beg)return;if(l)l.to=x.from;G.push({ph:x.ph,beg:x.beg||x.from,w0:x.w0});});
+  const past=G.slice(0,-1).filter(x=>STG[x.ph]&&x.to>x.beg).map(x=>({ph:x.ph,a:x.beg,b:x.to,w0:x.w0,w1:stgBody(x.to).w,st:0})),add=(k,n)=>{const d=dayDate(k);d.setDate(d.getDate()+n);return todayStr(d);};
+  const out=past.concat([{ph:e.ph,a:e.beg,b:s.end,w0:e.w0,w1:s.wT,st:1}]);let ph=e.ph,a=s.end&&s.end<todayStr()?todayStr():s.end,w=s.wT!=null?s.wT:s.w;
+  for(let i=0;i<3;i++){ph=STG[ph].nx;const n=ph==='mini'?STG_DEF.mini.days:Math.round(STG_DEF.bulk.mon*30.4),w1=Math.round((ph==='mini'?w-STG_DEF.mini.kg:w+STG_DEF.bulk.sur*n/KCAL_PER_KG)*10)/10,b=a?add(a,n):null;out.push({ph,a,b,w0:w,w1,st:2,n});a=b;w=w1;}
+  return out;}
+function stgTimeline(e,s){const D=(k,y)=>dayDate(k).toLocaleDateString('de-DE',Object.assign({day:'numeric',month:'short'},y?{year:'numeric'}:{})),P=stgPlan(e,s);
+  return `<div class="panel"><div class="sec-t" style="font-size:15px;margin-bottom:4px">Dein Zeitplan</div>${P.map((x,i)=>`<div style="display:flex;gap:12px;padding:11px 0;${i?'border-top:1px solid var(--line)':''}"${x.st===1?' aria-current="step"':''}><span aria-hidden="true" style="flex:0 0 10px;height:10px;margin-top:5px;border-radius:50%;border:1.5px solid ${x.st===2?'var(--mut2)':'var(--purple)'};background:${x.st===1?'var(--purple)':'transparent'}"></span><div style="flex:1;min-width:0"><div class="between"><span class="sm" style="font-weight:${x.st===1?700:500};color:${x.st===1?'var(--txt)':'var(--mut)'}">${STG[x.ph].n}${x.st===1?' · jetzt':x.st===0?' · vorbei':''}</span><span class="sm" style="color:${x.st===1?'var(--txt)':'var(--mut)'}">${x.w1!=null?(x.st?x.ph==='halt'?'etwa ':'bis ':'')+fmtDe(x.w1)+' kg':''}</span></div><div class="xs mut" style="margin-top:3px">${x.a&&x.b?D(x.a,x.a.slice(0,4)!==x.b.slice(0,4))+' bis '+D(x.b,1):x.a?'Seit '+D(x.a,1)+', ohne Enddatum':x.ph==='mini'?'1 Monat':STG_DEF.bulk.mon+' Monate'}</div></div></div>`).join('')}
+    <div class="xs mut" style="margin-top:8px;line-height:1.5">Das ist die Vorlage. Wechselst du früher oder später, verschiebt sich der Plan. Atlas wechselt nie von selbst.</div></div>`;}
+function stgGoalTxt(e,s){const D=s.end?_stgD(s.end,1):'';return e.ph==='halt'?`Halte etwa <b>${fmtDe(e.w0)} kg</b>. ${D?'Bis '+D+'.':'Ohne Enddatum.'}`:e.ph==='bulk'?`Bis <b>${fmtDe(s.wT)} kg</b>${s.bfT?` oder <b>${fmtDe(s.bfT)} %</b> Körperfett`:''}. Spätestens ${D}.`:e.ph==='mini'?`Bis <b>${fmtDe(s.wT)} kg</b>. Spätestens ${D}.`:`Bis <b>${fmtDe(s.bfT)} %</b> Körperfett${s.wT!=null&&s.wT<e.w0?`. Das sind etwa <b>${fmtDe(s.wT)} kg</b>, rechnerisch um den ${D}`:''}.`;}
+// Gewicht gegen Plan-Linie
+function stgChart(e,s){if(!s.days||s.wT==null)return '';const t0=dayDate(e.beg),x0=-Math.max(7,Math.round(s.days*0.12)),x1=s.days,P=bodyState().wt.map(x=>[Math.round((dayDate(x.d)-t0)/864e5),num(x.v)]).filter(p=>p[0]>=x0&&p[0]<=x1&&p[1]>0);
+  const V=P.map(p=>p[1]).concat([e.w0,s.wT]),lo=Math.min(...V)-0.5,hi=Math.max(...V)+0.5,X=d=>8+(d-x0)/(x1-x0)*324,Y=v=>24+(hi-v)/(hi-lo)*66;
+  return `<svg viewBox="0 0 340 132" style="width:100%;height:auto;display:block;margin-top:14px" role="img" aria-label="Gewicht und Plan"><line x1="${X(0)}" y1="${Y(e.w0)}" x2="${X(x1)}" y2="${Y(s.wT)}" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="4 4"/>
+    ${P.length>1?`<polyline points="${P.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="var(--purple)" stroke-width="2" stroke-linejoin="round"/>`:''}${P.length?`<circle cx="${X(P[P.length-1][0])}" cy="${Y(P[P.length-1][1])}" r="3.5" fill="var(--purple)"/>`:''}
+    <circle cx="${X(x1)}" cy="${Y(s.wT)}" r="3.5" fill="none" stroke="var(--txt)" stroke-width="1.5"/><text x="332" y="${Y(s.wT)+(s.wT>=e.w0?-10:18)}" text-anchor="end" font-size="12" fill="var(--txt)">${fmtDe(s.wT)} kg</text>
+    <text x="${X(0)}" y="128" font-size="11" fill="var(--mut)" text-anchor="middle">Start</text><text x="332" y="128" font-size="11" fill="var(--mut)" text-anchor="end">${_stgD(s.end)}</text></svg><div class="xs mut">Lila: dein Gewicht. Gestrichelt: der Plan.</div>`;}
+function stgToday(){const e=stageAt(curDate),t=curDate===todayStr();if(!e)return `<div class="panel"><div class="sm mut">An diesem Tag lief keine Phase.</div></div>`;
+  const g=goals(),ms=mealSum(curDate),ty=g.dayType,left=Math.round(g.carbs-ms.c),w=num(S.profile.weight),pt=Math.round(w/5)*5,gt=num(S.profile.gymTime);
+  const why=ty==='kraft'?(g.cyc?`Das sind ${g.cyc} g mehr als im Wochenschnitt.`:'Das ist dein Wochenschnitt.')+(g.carbs>=pt*2?` Iss etwa ${pt} g davon 1 bis 3 Stunden vor dem Training${gt?' ('+Math.floor(gt)+(gt%1?':'+String(Math.round(gt%1*60)).padStart(2,'0'):'')+' Uhr)':''} und ${pt} g danach.`:''):ty==='ruhe'?(g.cyc?`Das sind ${-g.cyc} g weniger als im Wochenschnitt.`:'Das ist dein Wochenschnitt.')+' Protein und Fett bleiben gleich.':ty==='cardio'?'Das ist dein Wochenschnitt.':'Das ist dein Wochenschnitt. Markiere den Tag, dann passen sich die Carbs an.';
+  return `<div class="panel"><div class="sec-t" style="font-size:15px;margin-bottom:12px">${t?'Heute':_stgD(curDate)}</div>
+    <div class="dateseg lab-seg" style="margin:0" role="group" aria-label="Was machst du an diesem Tag?">${Object.keys(STG_T).map(k=>`<button class="${ty===k?'on':''}" style="min-height:48px" aria-pressed="${ty===k}" onclick="stgMark('${k}')">${k==='kraft'?'Kraft':STG_T[k]}</button>`).join('')}</div>
+    <div style="display:flex;align-items:baseline;gap:8px;margin-top:18px"><span class="big">${_stgN(g.kcal)}</span><span class="mut">kcal</span></div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px">${[['Carbs',g.carbs,ms.c,1],['Protein',g.protein,ms.p],['Fett',g.fat,ms.f]].map(([n,v,m,h])=>`<div class="kpi" style="padding:12px${h?';border-color:var(--purple)':''}"><b>${v} g</b><span>${n}</span><div class="xs mut" style="margin-top:5px">${Math.round(m)} g gegessen</div></div>`).join('')}</div>
+    <div class="sm" style="margin-top:14px;line-height:1.55">${ty?STG_T[ty]+': ':''}<b>${g.carbs} g Carbs</b>. ${why}${t&&ms.c>0?left>0?` Es fehlen noch ${left} g.`:' Deine Carbs hast du erreicht.':''}</div></div>`;}
+function stgCalc(e){const g=goalsFor(todayStr()),r=(l,v,t)=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="between"><span class="sm">${l}</span><b>${v}</b></div>${t?`<div class="xs mut" style="margin-top:2px;line-height:1.5">${t}</div>`:''}</div>`,sg=v=>(v>0?'+':v<0?'−':'±')+_stgN(Math.abs(v));
+  const T=['kraft','cardio','ruhe'].map(k=>{const c=stgCarb(e,g.avgCarbs,k);return [k,g.avgCarbs+c,g.avgKcal+c*4];});
+  return `<div class="panel"><div class="sec-t" style="font-size:15px;margin-bottom:8px">Deine Woche</div>${T.map(([k,c,kc])=>r(STG_T[k],c+' g Carbs',_stgN(kc)+' kcal')).join('')}
+    <div class="xs mut" style="margin:6px 0 12px;line-height:1.5">${num(e.cc)?`Gerechnet mit ${e.td} Krafttagen. Über die Woche bleibt die Summe gleich.`:'Carb-Cycling ist aus.'}</div>
+    <details><summary class="sm" style="cursor:pointer;font-weight:600;min-height:32px">So entstehen die Kalorien</summary>${r('Verbrauch',_stgN(g.tdee)+' kcal','Aus deinen Daten.')}${r(STG[e.ph].n,sg(g.goalDelta)+' kcal',e.ph==='bulk'?'Fester Überschuss aus dem Plan.':e.ph==='halt'?'Kein Überschuss, kein Defizit.':e.ph==='mini'?fmtDe(e.kg)+' kg in '+e.days+' Tagen.':'Startwert im Plan: Gewicht in Pfund × 15 − '+e.def+'. Nie unter deinem Grundumsatz.')}${r('Tempo-Korrektur',sg(g.rateAdj)+' kcal','Alle 10 Tage prüft Atlas dein Gewicht. Passt das Tempo nicht, ändern sich die Kalorien um höchstens 150.')}${r('Wochenschnitt',_stgN(g.avgKcal)+' kcal')}</details></div>`;}
+function stgForm(e){const f=(l,v,id,m)=>`<div style="flex:1;min-width:0"><label for="${id}">${l}</label><input id="${id}" type="text" inputmode="decimal" value="${v==null?'':String(v).replace('.',',')}"${m?` placeholder="${m}"`:''}></div>`,row=h=>`<div class="row" style="gap:10px;margin-top:12px">${h}</div>`,s=stgState(e,todayStr());
+  return `<details class="panel"><summary class="sm" style="cursor:pointer;font-weight:600;min-height:28px">Werte anpassen</summary>
+    ${e.ph==='bulk'?row(f('Überschuss kcal',e.sur,'sg_sur')+f('Monate',e.mon,'sg_mon'))+row(f('Zielgewicht kg',e.wT,'sg_wt',fmtDe(s.wT)+' (Plan)')+f('KFA-Grenze %',e.bfT,'sg_bf'))+`<div class="xs mut" style="margin-top:6px;line-height:1.5">Der Plan erlaubt höchstens 1 % mehr Körperfett pro Monat. Weniger ist besser.</div>`:e.ph==='cut'?row(f('Defizit kcal',e.def,'sg_def')+f('Ziel-KFA %',e.bfT,'sg_bf')):e.ph==='halt'?row(f('Wochen',e.wk,'sg_wk','offen')):row(f('Abnehmen kg',e.kg,'sg_kg')+f('Tage',e.days,'sg_days'))}
+    ${row(f('Protein g pro kg',Math.round(e.prot*LB_KG*100)/100,'sg_pr')+f('Krafttage pro Woche',e.td,'sg_td'))}<div class="xs mut" style="margin-top:6px;line-height:1.5">Der Plan nennt 3 Krafttage. Die Zahl gilt auch für dein Trainingsziel.</div>
+    ${row(`<div style="flex:1;min-width:0"><label for="sg_cc">Carb-Cycling</label><select id="sg_cc">${[[0,'Aus'],[0.2,'Leicht'],[0.3,'Mittel'],[0.45,'Stark']].map(([v,l])=>`<option value="${v}"${Math.abs(v-e.cc)<0.01?' selected':''}>${l}</option>`).join('')}</select></div><div style="flex:1;min-width:0"><label for="sg_beg">Phase läuft seit</label><input id="sg_beg" type="date" value="${e.beg}" max="${todayStr()}"></div>`)}
+    <button style="width:100%;margin-top:16px;min-height:48px" onclick="stgSave()">Speichern</button></details>`;}
+function stgPicker(cur){const b=stgBody(todayStr()),rec=b.bf==null?null:b.bf>12?'cut':'bulk',pk=stgPick||rec||'bulk',e=stgMake(pk),s=stgState(e,todayStr()),g=goalsFor(todayStr()),kc=g.tdee+stgDelta(e,g.tdee,g.bmr);
+  return `${cur?'':`<div class="panel heroglow"><div class="lab">Dein Plan</div><h2 class="serif-it" style="margin:6px 0 6px;font-size:26px">In welcher Phase bist du?</h2><div class="sm mut" style="line-height:1.55">Erst Fett runter. Dann 6 Monate aufbauen, 1 Monat Mini-Cut, wieder aufbauen.${b.bf!=null?` Du wiegst ${fmtDe(b.w)} kg bei etwa ${fmtDe(b.bf)} % Körperfett.`:''}${rec?` <b style="color:var(--txt)">Das passt zu ${STG[rec].n}.</b>`:' Trag dein Körperfett im Profil ein, dann schlägt Atlas eine Phase vor.'}</div></div>`}
+    ${cur?'':stgSwitchBar(pk)}
+    <div class="panel"><div class="lab">${STG[pk].s}</div><div class="sm" style="margin-top:9px;line-height:1.6">${stgGoalTxt(e,s)}</div><div style="display:flex;align-items:baseline;gap:8px;margin-top:12px"><span class="big" style="font-size:34px">${_stgN(kc)}</span><span class="sm mut">kcal im Wochenschnitt</span></div>
+    ${pk==='cut'&&b.bf!=null&&b.bf<=12?'<div class="sm" style="margin-top:10px;color:var(--amber);line-height:1.5">Du bist schon bei 12 % oder darunter. Der Plan sieht jetzt Aufbau vor.</div>':pk==='bulk'&&b.bf>15?'<div class="sm" style="margin-top:10px;color:var(--amber);line-height:1.5">Der Plan sieht zuerst einen Cut auf 10 bis 12 % vor.</div>':''}
+    <button style="width:100%;margin-top:16px;min-height:50px" onclick="stgStart('${pk}')">${cur?'Ab jetzt '+STG[pk].n:STG[pk].n+' starten'}</button><div class="xs mut" style="margin-top:9px;line-height:1.5;text-align:center">${cur?STG[cur.ph].n+' endet heute. ':'Gilt ab heute. '}Vergangene Tage bleiben gleich.</div></div>`;}
+function vStage(){const t=todayStr(),e=stageAt(t);if(!e)return stgPicker(null);
+  const s=stgState(e,t),nx=STG[e.ph].nx,tc=s.day>=10?weightTrendCheck():null,fast=e.ph==='bulk'&&s.day>=30&&s.nb>=3&&e.bf0&&(s.bf-e.bf0)/(s.day/30.4)>1.2;
+  const cell=(l,a,z,u)=>`<div style="flex:1;min-width:0"><div class="xs mut">${l}</div><div style="margin-top:4px"><b style="font-size:20px">${a==null?'–':fmtDe(a)}</b><span class="sm mut"> ${z!=null?'→ '+fmtDe(z):''} ${u}</span></div></div>`;
+  return stgSwitchBar(stgPick||e.ph,1)+(stgPick&&stgPick!==e.ph?stgPicker(e):'')+`<div class="panel heroglow"><div class="between"><span class="lab">${s.done?'Geschafft':'Tag '+s.day+(s.days&&e.ph!=='cut'?' von '+s.days:'')}</span><span class="lab">${s.days?s.prog+' %':''}</span></div>
+    <h2 class="serif-it" style="margin:8px 0 6px;font-size:30px">${STG[e.ph].n}</h2><div class="sm" style="line-height:1.6;margin-bottom:12px">${stgGoalTxt(e,s)}</div>${s.days?barS(s.prog,'var(--purple)'):''}
+    <div class="row" style="gap:12px;margin-top:16px">${cell('Gewicht, Ø 7 Tage',s.w,e.ph==='halt'?null:s.wT,'kg')}${cell('Körperfett',s.bf,s.bfT,'%')}</div>${stgChart(e,s)}</div>
+    ${s.done?`<div class="panel" style="border-color:var(--green)"><b>${STG[e.ph].n} ist fertig</b><div class="sm" style="margin:6px 0 14px;line-height:1.5">${s.done} Als Nächstes kommt ${STG[nx].n}.</div><button style="width:100%;min-height:48px" onclick="stgStart('${nx}')">${STG[nx].n} starten</button></div>`:''}
+    ${stgToday()}${stgTimeline(e,s)}${tc||fast||s.day<10?`<div class="panel"><div class="sec-t" style="font-size:15px;margin-bottom:8px">Tempo</div><div class="sm" style="line-height:1.55">${fast?'Dein Körperfett steigt schneller als 1 % pro Monat. Senke den Überschuss. ':''}${s.day<10?'Atlas prüft dein Tempo ab Tag 10. Wiege dich bis dahin möglichst jeden Morgen.':tc?`${tc.pctWeek>0?'+':''}${fmtDe(tc.pctWeek)} % pro Woche. ${tc.msg}`:''}</div></div>`:''}
+    ${stgCalc(e)}${stgForm(e)}
+    <button class="sec" style="width:100%;min-height:48px" onclick="stgStop()">Plan beenden</button>`;}
+function stgDoneNote(){const e=curDate===todayStr()&&stageAt(curDate);if(!e)return '';const s=stgState(e,curDate);return s.done?`<div class="panel" style="cursor:pointer;padding:14px" onclick="openStage()"><div class="between"><div><b class="sm">${STG[e.ph].n} ist fertig</b><div class="xs mut" style="margin-top:3px">${s.done} Als Nächstes: ${STG[STG[e.ph].nx].n}.</div></div><span class="trow-cta">›</span></div></div>`:'';}
 function vHPCoach(){
   if(!S.coachAreas||coachPickerOpen)return coachPicker(!!S.coachAreas);
   if(coachStep===1)return coachBasicsIntro();
   const areas=S.coachAreas;let t=coachTab==="hair"?"med":coachTab==="pep"?"stack":coachTab;
   // Stack und Gesundheit haben seit 22.11. einen eigenen Tab
   if(t==="stack"||t==="med"){healthTab=t==="stack"?"stack":"herz";coachTab="chat";setTimeout(()=>navTo("health"),0);t="chat";}
-  if(["chat","basics"].concat(areas).indexOf(t)<0)t="chat";
+  if(["chat","basics","stage"].concat(areas).indexOf(t)<0)t="chat";
   let html=`<div style="margin-bottom:14px"><div class="lab">Dein Mentor</div><h2 class="serif-it" style="margin-top:3px">Coach</h2></div>`;
   html+=coachSubnav();
   if(t==="stack")return html+vStack()+atlasAsk("meinem Stack");
   if(t==="pep"){if(!S.pepDiscSeen){S.pepDiscSeen=true;trackerInfoCat="peptides";save();}return html+trackerView("peptides","pep","Peptide",DISC_PEP)+atlasAsk("Peptiden");}
   if(t==="med"){if(!S.medDiscSeen){S.medDiscSeen=true;trackerInfoCat="meds";save();}stackState();return html+vitalsPage()+`<div style="height:14px"></div>`+`<div class="panel" style="margin-top:16px;display:flex;align-items:center;gap:12px;cursor:pointer" onclick="coachTab='stack';render()"><div style="flex:1"><div class="sm" style="font-weight:600">Medikamente</div><div class="xs mut">Trägst du jetzt im Stack ein, mit Logbuch und Wochenansicht.</div></div><span class="trow-cta">›</span></div><div style="height:16px"></div>`+bpSection()+healthReportCard()+atlasAsk("deiner Gesundheit");}
+  if(t==="stage")return html+vStage();
   if(t==="basics"){html+=`<div class="between" style="margin:-2px 2px 14px"><div style="display:flex;align-items:center;gap:9px"><h2 class="serif-it" style="font-size:22px">Fundament</h2><button class="infobtn" onclick="toggleCoachInfo()" aria-label="Was sind die Basics?">i</button></div></div>`;let b=html+hpBody();if(coachInfo)b+=coachInfoModal();return b;}
   html+=`<div style="text-align:center;margin:4px 0 14px">${atlasCoin()}<div class="lab" style="margin-top:10px">Dein Mentor</div><h2 class="serif-it" style="margin-top:3px;font-size:26px">Atlas</h2></div>`;
   html+=compactCoach();
@@ -10804,7 +10921,8 @@ function coachSnapshot(){
       atlas_tagesscore:"Gewichteter Mittelwert der aktiven Teilscores. GEWICHTE: Schlaf 25%, Recovery 20%, Training 18%, Ernaehrung 17%, Basics 12%, Supplements 4%, die Summe der aktiven Gewichte wird auf 100 % hochgerechnet. Schlaf, Recovery, Training und Ernaehrung zaehlen nur mit Daten. ACHTUNG: Supplements zaehlen immer, sobald der Nutzer Supplements angelegt hat. Nichts abgehakt = 0 Punkte. Basics zaehlen ab einem Haken ODER Cardio in dieser Woche; nicht Abgehaktes zaehlt als nicht erfuellt. Nicht Eingetragenes senkt den Score also. Peptide und Medikamente zaehlen nicht. Zusaetzlich EINMALIG ein Verhaltens-Malus fuer Alkohol/Nikotin am Tag des Konsums (max. 12 Punkte). Wird immer live gerechnet.",
       teilscore_schlaf:"Gewicht 25%. Mit Band oder WHOOP ist der Schlaf-Score genau die Schlafleistung (sleepPerf): Kurve aus geschlafener Zeit geteilt durch Schlafbedarf, dazu ein kleiner Zuschlag oder Abzug fuer Konsistenz (0,24 Punkte je Prozentpunkt ueber oder unter 80 %). HRV, Ruhepuls, Effizienz und Schlafphasen fliessen NICHT ein. Nur ohne Band: 70 Teile Dauer gegen Bedarf, 12 Teile Effizienz, 10 Teile Konsistenz. Schlafbedarf: Grundbedarf + 2,85 min je Strain-Punkt des Vortags + Schlafschuld - Nickerchen.",
       teilscore_ernaehrung:"Gewicht 17 %. Zielwert-Score: 100 = Kalorien, Protein, Carbs und Fett je ±5 % am Tagesziel und Food-Score-Schnitt mindestens 3,8, ohne Abzüge. Punkte: Kalorien 40, Protein 20, Carbs 15, Fett 10, Cleanheit 15. Unter dem Ziel zählt der erreichte Anteil, also steigt der Score mit jeder Mahlzeit. Über dem Ziel sinkt er. Abzüge für Samenöl, Süßstoffe, Lektine. Supplements und Stimulanzien sind eigene Bereiche. Genaue Zahlen: score_explain.",
-      kalorienziel:"Tagesziel = TDEE + Ziel-Aufschlag + Tempo-Korrektur. TDEE: Band-Verbrauch der Woche oder Formel, schrittweise ersetzt durch adaptives TDEE (Durchschnitt der Zufuhr minus Gewichtsaenderung x 7700 kcal/kg, 21 Tage). Nur vollstaendig geloggte Tage zaehlen (unter 70% des typischen Tages = Logging-Luecke). Tempo-Regler: alle 10 Tage prueft die App den 14-Tage-Gewichtstrend gegen die Zielspanne (% Koerpergewicht pro Woche). Ausserhalb der Spanne: max. 150 kcal pro Schritt Richtung Spannen-Mitte, gesamt max. +-500. Unter 5 Wiegungen in 14 Tagen: Pruefung am naechsten Tag erneut. Fehlende Tage setzen den Zaehler nicht zurueck. Zielwechsel setzt den Regler zurueck. TDEE fuer heute ist geglaettet (25% pro Tag). Werte: kalorienziel.",
+      stage:"Phasenplan des Nutzers: Cut bis 12 % KFA (lb x 15 - 300 kcal), dann 6 Monate Aufbau (Verbrauch + 200 bis 300 kcal, hoechstens +1 % KFA im Monat), dann 1 Monat Mini-Cut (rund 2 kg), dann wieder Aufbau. Der Nutzer kann jederzeit wechseln, auch zu Halten (Kalorien = Verbrauch). Geplante Daten sind eine Vorlage. Laeuft eine Phase, kommen Kalorien, Protein (0,8 g/lb) und Carbs aus ihr. Carb-Cycling: Krafttage mehr, Ruhetage weniger Carbs, Protein und Fett gleich, Wochenschnitt bleibt. Die Phase wechselt nie von selbst. KFA der Waage schwankt, nur der Verlauf zaehlt.",
+      kalorienziel:"Tagesziel = TDEE + Ziel-Aufschlag (oder Stage-Wert) + Tempo-Korrektur + Carb-Cycling. TDEE: Band-Verbrauch der Woche oder Formel, schrittweise ersetzt durch adaptives TDEE (Durchschnitt der Zufuhr minus Gewichtsaenderung x 7700 kcal/kg, 21 Tage). Nur vollstaendig geloggte Tage zaehlen (unter 70% des typischen Tages = Logging-Luecke). Tempo-Regler: alle 10 Tage prueft die App den 14-Tage-Gewichtstrend gegen die Zielspanne (% Koerpergewicht pro Woche). Ausserhalb der Spanne: max. 150 kcal pro Schritt Richtung Spannen-Mitte, gesamt max. +-500. Unter 5 Wiegungen in 14 Tagen: Pruefung am naechsten Tag erneut. Fehlende Tage setzen den Zaehler nicht zurueck. Zielwechsel setzt den Regler zurueck. TDEE fuer heute ist geglaettet (25% pro Tag). Werte: kalorienziel.",
       teilscore_training:"Gewicht 18%. Krafttag: 40% Progression (35 + Steigerung x 65, 72 ohne Vergleich), 25% Intensitaet (RIR, mit Band 30% gemessene Belastung), 20% Volumen vs. Median der letzten 6 Trainingstage, 15% Arbeitssaetze vs. Ziel je Trainingstag; lockeres Cardio bis +5, viel Zone 4-5 bis -8, langes Cardio am Beintag -4. Reiner Cardio-Tag: 60 + 40 x Zone-1-2-Minuten/40, max 85. Rest-Day (kein Kraft, kein Cardio): KEIN Trainings-Score. Der Bereich ist aus und zaehlt nicht in den Atlas Overall. Ein Rest-Day senkt also nichts.",
       teilscore_recovery:"Gewicht 20%. Die gemessene Erholung der letzten Nacht (Band/WHOOP): HRV gegen 30-Tage-Basislinie, Ruhepuls, Schlafleistung — an 309 WHOOP-Tagen des Nutzers geeicht. Ohne HRV keine Erholung. Ohne Band: eigene Einschaetzung (HRV-Gefuehl, Muskelkater, Stress, Hydration), nur eingetragene Angaben. Alkohol wirkt NICHT direkt auf diesen Wert (er steckt am Folgetag in HRV/Ruhepuls).",
       teilscore_basics:"Gewicht 12%. Gewichtete Erfuellung der abgehakten Grundlagen (Schlafrhythmus 10, Morgenlicht 9, Cardio 9, ...). Cardio: Minuten der letzten 7 Tage gegen 175 min. Konstante Schlafzeiten und kein spaetes Essen werden aus Banddaten automatisch abgehakt.",
@@ -11060,6 +11178,7 @@ function _coachExtra(){const K=n=>{const o=[];for(let i=0;i<n;i++){const d=dayDa
     herzrhythmus_naechte:T(()=>K(14).filter(k=>W(k).rhy&&W(k).rhy.lvl).map(k=>k+': '+(RHY_LVL[W(k).rhy.lvl]||[W(k).rhy.lvl])[0])),
     messguete_naechte:T(()=>K(14).map(k=>{const q=nightQual(W(k));return q?k+': '+q.name:null;}).filter(Boolean)),
     geraete:T(()=>{const o=[];Object.keys(S.days).sort().forEach(k=>{const w=W(k);if(!(num(w.hrvMs)>0))return;const g=(w._src==='whoop'?'WHOOP-Export ':'Band ')+(num(w._gen)===5?'5.0/MG':'4.0'),l=o[o.length-1];if(l&&l.geraet===g)l.bis=k;else o.push({geraet:g,ab:k,bis:k});});return o.slice(-6);}),
+    stage:T(()=>{const e=stageAt(curDate);if(!e)return 'keine Phase gewählt';const s=stgState(e,curDate),g=goals();return {phase:STG[e.ph].n,beginn:e.beg,tag:s.day,tage_gesamt:s.days,ende_spaetestens:s.end,gewicht_start:e.w0,gewicht_jetzt:s.w,gewicht_ziel:s.wT,kfa_start:e.bf0,kfa_jetzt:s.bf,kfa_grenze:s.bfT,ueberschuss_kcal:g.goalDelta,kcal_wochenschnitt:g.avgKcal,carbs_wochenschnitt:g.avgCarbs,heute:g.dayType?STG_T[g.dayType]:'nicht markiert',heute_kcal:g.kcal,heute_carbs:g.carbs,krafttage_pro_woche:e.td,fertig:s.done,naechste_phase:STG[STG[e.ph].nx].n,zeitplan:stgPlan(e,s).map(x=>({phase:STG[x.ph].n,von:x.a,bis:x.b,gewicht_ende:x.w1,status:['vorbei','laeuft','geplant'][x.st]}))};}),
     hrv_trend:T(()=>{const s=vitShift();return s?{seit:s.k0,naechte:s.n,hrv_ms:s.hrv,hrv_davor_ms:s.hrvRef,ruhepuls:s.rhr,ruhepuls_davor:s.rhrRef,zeitgleich:vitShiftFacts(s)}:'kein anhaltender Abfall';}),
     erholung_zusammenhaenge:T(()=>whoopJournalEffects().filter(x=>Math.abs(x.t)>=2).slice(0,6).map(x=>({verhalten:x.lab,erholung_punkte:x.d,hrv_ms:x.dh,ruhepuls_bpm:x.dr,tage_mit:x.ny,tage_ohne:x.nn,sicherheit:Math.abs(x.t)>=2.5?'deutlich':'unsicher'}))),
     sauna_bestaetigt:T(()=>K(60).flatMap(k=>(W(k).heat||[]).filter(h=>((S.days[k]||{}).heatAns||{})[h.s]===1).map(h=>k+': '+h.min+' min, Spitze '+h.peak+' bpm'))),
@@ -17384,6 +17503,28 @@ function _whoopSelfTestRun(){
     {const w0=JSON.stringify(S.body.wt);applyWiComp([{date:Math.floor(Date.now()/1000),measures:[{type:1,value:999,unit:0},{type:5,value:615,unit:-1},{type:8,value:8200,unit:-3},{type:76,value:585,unit:-1},{type:77,value:40,unit:0},{type:88,value:31,unit:-1}]}]);
       ck('Waage: Muskel, Wasser, Knochen, Fett gespeichert, Gewicht unverändert',JSON.stringify(S.body.comp[todayStr()])==='{"lean":61.5,"fat":8.2,"mus":58.5,"h2o":40,"bone":3.1}'&&JSON.stringify(S.body.wt)===w0&&bodyComp(todayStr(),'lean')===61.5,JSON.stringify(S.body.comp));}
   }catch(e){ck('Tests vom 19.12.',false,String(e.message||e));}finally{S=JSON.parse(o0);curDate=cd0;bumpVer();}}
+  // ===== Stage =====
+  {const o0=JSON.stringify(S),cd0=curDate;try{
+    const D=i=>{const d=new Date();d.setDate(d.getDate()-i);return todayStr(d);},T=todayStr();curDate=T;S.days={};delete S.stage;
+    S.profile=Object.assign({},S.profile,{sex:'m',weight:70,height:180,age:30,bodyFat:12,goal:'cut',activity:1.55,trainDays:4});S.body={measures:{},bf:[],wt:[]};for(let i=20;i>=0;i--){S.body.wt.push({d:D(i),v:70});S.body.bf.push({d:D(i),v:12});}
+    S.days[D(3)]=Object.assign(defDay(),{restDay:true});S.body.rateAdj={g:'cut',c:D(15),h:[{d:D(5),v:-150}]};bumpVer();
+    const G=d=>{const g=goalsFor(d);return [g.kcal,g.protein,g.carbs,g.fat].join();},p3=G(D(3)),p8=G(D(8)),g0=goals();
+    _stgSwitch(stgMake('bulk'),'leanbulk');bumpVer();const g1=goals(),e=stageAt(T),s=stgState(e,T);
+    ck('Stage: vergangene Tage behalten ihr Ziel (auch Tempo-Korrektur)',G(D(3))===p3&&G(D(8))===p8,[p3,G(D(3)),p8,G(D(8))].join(' | '));
+    ck('Stage: Aufbau = Verbrauch + 250, Protein 0,8 g/lb, 6 Monate, Grenze 18 %',g1.avgKcal===g1.tdee+250&&g1.protein===123&&s.days===182&&e.bfT===18&&s.wT===75.9&&S.profile.goal==='leanbulk',JSON.stringify([g1.avgKcal,g1.tdee,g1.protein,s.days,e.bfT,s.wT]));
+    const K={};['kraft','cardio','ruhe'].forEach(t=>{day(T).dayPlan=t;bumpVer();K[t]=goals();});
+    ck('Stage: Krafttag mehr Carbs, Ruhetag weniger, Woche gleich (±5 g je Tag)',K.kraft.carbs>g1.carbs&&K.ruhe.carbs<g1.carbs&&K.cardio.carbs===g1.carbs&&Math.abs(4*K.kraft.cyc+3*K.ruhe.cyc)<=20&&K.kraft.kcal===g1.avgKcal+4*K.kraft.cyc&&K.kraft.protein===K.ruhe.protein&&K.kraft.fat===K.ruhe.fat,JSON.stringify([K.kraft.cyc,K.ruhe.cyc]));
+    day(T).training=[{ex:'Bankdrücken',sets:[{w:80,r:8}]}];bumpVer();ck('Stage: eingetragenes Krafttraining schlägt die Markierung',stgDayType(T)==='kraft');S.days[T]=defDay();
+    S.stage.log[0].from=D(4);S.stage.log[0].beg=D(4);bumpVer();const q=G(D(2));stgEdit({sur:300});bumpVer();
+    ck('Stage: geänderte Werte gelten erst ab heute',S.stage.log.length===2&&G(D(2))===q&&goals().avgKcal===goals().tdee+300,JSON.stringify(S.stage.log.map(x=>[x.from,x.sur])));
+    S.body.bf.forEach(x=>x.v=18.2);bumpVer();ck('Stage: KFA-Grenze erreicht → Aufbau fertig, wechselt nicht von selbst',/18,2/.test(stgState(stageAt(T),T).done||'')&&stageAt(T).ph==='bulk');
+    _stgSwitch(stgMake('mini'),'cut');bumpVer();{const g=goals(),m=stgState(stageAt(T),T);ck('Stage: Mini-Cut 2 kg in 30 Tagen = −513 kcal, nie unter Grundumsatz',m.wT===68&&g.avgKcal===Math.max(g.bmr,g.tdee-513),JSON.stringify([g.avgKcal,g.tdee,g.bmr,m.wT]));}
+    _stgSwitch(stgMake('cut'),'leancut');bumpVer();{const g=goals();ck('Stage: Cut = lb × 15 − 300',g.avgKcal===Math.max(g.bmr,Math.min(Math.round(70*LB_KG*15-300),g.tdee-300)),JSON.stringify([g.avgKcal,g.tdee]));}
+    _stgSwitch(stgMake('halt'),'recomp');bumpVer();{const g=goals(),e2=stageAt(T),m=stgState(e2,T),P=stgPlan(e2,m);ck('Stage: Halten = Verbrauch, ohne Enddatum, danach Aufbau',g.avgKcal===g.tdee&&m.days===null&&!m.done&&P.filter(x=>x.st===2).map(x=>x.ph).join()==='bulk,mini,bulk'&&P.filter(x=>x.st===2).every(x=>!x.a&&!x.b),JSON.stringify(P));}
+    _stgSwitch(stgMake('bulk'),'leanbulk');bumpVer();{const e2=stageAt(T),P=stgPlan(e2,stgState(e2,T)),F=P.filter(x=>x.st);ck('Stage: Zeitplan schließt lückenlos an (Aufbau → Mini-Cut → Aufbau → Mini-Cut)',F.map(x=>x.ph).join()==='bulk,mini,bulk,mini'&&F.every((x,i)=>!i||x.a===F[i-1].b)&&Math.round((dayDate(F[1].b)-dayDate(F[1].a))/864e5)===30&&P.some(x=>x.st===0&&x.b===T),JSON.stringify(P));}
+    _stgSwitch({ph:null},S.stage.pre.goal);bumpVer();ck('Stage: beenden → altes Ziel gilt wieder',!stageAt(T)&&goals().stage===null&&S.profile.goal==='cut'&&goals().kcal===g0.tdee+g0.goalDelta,JSON.stringify([goals().kcal,g0.kcal,g0.rateAdj]));
+    ck('Stage: Seite ohne undefined/NaN in allen Phasen',['cut','bulk','mini','halt',null].every(p=>{_stgSwitch(p?stgMake(p):{ph:null},p?STG[p].g:'cut');bumpVer();return !/undefined|NaN/.test(vStage());}));
+  }catch(e){ck('Stage-Tests',false,String(e.message||e));}finally{S=JSON.parse(o0);curDate=cd0;bumpVer();}}
   // ===== Band: zwei Tagesabschnitte (Neuinstallation) werden zusammengefuehrt =====
   try{const mk=(f,l,ep,ft)=>{const ser=new Array(240).fill(null);for(let i=f;i<=l;i++)ser[i]=2;return {_src:'band',_av:WALGO_VER,_avN:WALGO_VER,_avD:WALGO_VER,_dayEp:ep,_ftD:ft,_nightEp:900,steps:f?3000:4666,stress:{t0:1000,ser,mv:[],dig:[]}};};
     const srv=mk(0,164,1644,1),ph=mk(165,239,760,2),r=_wMergeBand(srv,ph).w,sp=_wSerSpan(r.stress);
