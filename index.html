@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="atlas-build" content="106-2026-12-19b">
+<meta name="atlas-build" content="107-2026-12-19c">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1325,6 +1325,9 @@ function _bodySlope(days){const arr=bodyState().wt||[];if(arr.length<2)return nu
 function _avgIntake(days){const end=dayDate(curDate),L=[];for(let i=1;i<=days;i++){const d=new Date(end);d.setDate(end.getDate()-i);const k=mealSum(todayStr(d)).kcal;if(k>0)L.push(k);}if(!L.length)return null;
   // Nur vollstaendig geloggte Tage: unter 70 % des typischen Tages (Median) = Logging-Luecke, nicht weniger gegessen
   const med=L.slice().sort((a,b)=>a-b)[L.length>>1],ok=L.filter(k=>k>=med*0.7);return {avg:ok.reduce((a,b)=>a+b,0)/ok.length,days:ok.length};}
+/* Vollstaendig eingetragener Tag: mindestens 80 % des Grundumsatzes gegessen (eigene Grenze). Weniger ist fast immer
+   eine Luecke im Eintragen. Heute zaehlt nie, der Tag laeuft noch. */
+function foodDayFull(d){const b=num(goals().bmr);return d<todayStr()&&b>0&&mealSum(d).kcal>=0.8*b;}
 // Adaptives TDEE: echter Bedarf = Ø-Zufuhr − (Gewichtsänderung·7700). Selbstkorrigierend, immun gegen WHOOP-Überschätzung. Konfidenz wächst mit Datenmenge.
 function adaptiveTDEE(){const W=21,sl=_bodySlope(W),intake=_avgIntake(W);if(!sl||!intake)return null;const dataDays=Math.min(sl.spanDays,intake.days);if(dataDays<10||sl.points<6||intake.days<8)return {tdee:null,conf:0};return {tdee:Math.round(intake.avg-sl.slope*KCAL_PER_KG),conf:clamp((dataDays-10)/11,0,1)*0.85,slope:sl.slope};}
 // Realistische Wochenrate (% Körpergewicht/Woche) je Ziel — grobe, praxisnahe Spannen (kein Einzelstudien-Zitat), NICHT hart wissenschaftlich hergeleitet:
@@ -1335,9 +1338,12 @@ function weightTrendCheck(){
   const sl=_bodySlope(14),p=S.profile,w=num(p.weight);if(!sl||sl.points<5||sl.spanDays<8||!w)return null;
   const pctWeek=(sl.slope*7/w)*100,range=WEIGHTRATE_RANGE[p.goal]||WEIGHTRATE_RANGE.maintain;
   const bulking=range[1]>0,cutting=range[0]<0&&range[1]<=0;
-  let status,msg;
-  if(pctWeek<range[0]){status=bulking?'slow':'fast';msg=bulking?'Du nimmst langsamer zu als für dein Ziel realistisch — mehr Überschuss möglich.':'Du verlierst schneller als empfohlen — Risiko für Muskelverlust, Defizit evtl. verkleinern.';}
-  else if(pctWeek>range[1]){status=bulking?'fast':'slow';msg=bulking?'Du nimmst schneller zu als natürlich Muskeln aufgebaut werden können — das ist wahrscheinlich größtenteils Körperfett, Überschuss verkleinern.':'Du nimmst zu / verlierst langsamer als fürs Ziel nötig — Defizit evtl. vergrößern.';}
+  let status,msg;const gl=range[0]===-0.25?'Halten':cutting?'Abnehmen':'Aufbau';
+  // Falsche Richtung zuerst: "langsamer zunehmen" waere falsch, wenn das Gewicht faellt
+  if(bulking&&pctWeek<Math.min(-0.1,range[0])){status='loss';msg='Du nimmst ab. Dein Ziel ist '+gl+'. Dafür musst du mehr essen.';}
+  else if(pctWeek>0.1&&pctWeek>range[1]&&(cutting||range[0]<0)){status='gain';msg='Du nimmst zu. Dein Ziel ist '+gl+'. Dafür musst du weniger essen.';}
+  else if(pctWeek<range[0]){status=bulking?'slow':'fast';msg=bulking?'Du nimmst langsamer zu als für dein Ziel realistisch — mehr Überschuss möglich.':'Du verlierst schneller als empfohlen — Risiko für Muskelverlust, Defizit evtl. verkleinern.';}
+  else if(pctWeek>range[1]){status=bulking?'fast':'slow';msg=bulking?'Du nimmst schneller zu als natürlich Muskeln aufgebaut werden können — das ist wahrscheinlich größtenteils Körperfett, Überschuss verkleinern.':'Du nimmst langsamer ab als für dein Ziel nötig. Ein größeres Defizit ist möglich.';}
   else{status='ontrack';msg='Im erwarteten Bereich für dein Ziel — Tempo passt.';}
   return {pctWeek:Math.round(pctWeek*100)/100,status,msg,range};
 }
@@ -1597,8 +1603,12 @@ function bloodNorm(ref,val,unit){if(!ref||!isFinite(val))return NaN;const u=_BU(
   if(_BU_SAME.some(g=>g.includes(u)&&g.includes(r)))return val;
   const f=(_BCONV[ref.k]||{})[u];if(!f)return NaN;const v=f(val),av=Math.abs(v);   // keine Scheingenauigkeit (2,4 mmol/l LDL = 93 mg/dl, nicht 92,808)
   return av>=100?Math.round(v):av>=10?Math.round(v*10)/10:Math.round(v*100)/100;}
+/* Unmoegliche Laborwerte (0 oder unter 5 % der unteren Grenze) nicht bewerten. LH und FSH duerfen fast 0 sein
+   (unter Testosteron), Marker mit Untergrenze 0 auch. b.ok = von Hand bestaetigt. Eigene Grenze, der Eintrag bleibt. */
+function bloodOdd(ref,v){return !!ref&&isFinite(v)&&ref.lo>0&&!/^(lh|fsh)$/.test(ref.k)&&v<ref.lo*0.05;}
+function bloodNormB(ref,b){const v=bloodNorm(ref,num(b.val),b.unit);return !b.ok&&bloodOdd(ref,v)?NaN:v;}
 // Blutwerte je Marker gruppieren (mit Historie, chronologisch); Werte in der Referenz-Einheit
-function bloodByMarker(){const g={};(S.bloods||[]).forEach(b=>{const r=matchRef(b.name);if(!r)return;const raw=num(b.val),v=bloodNorm(r,raw,b.unit);(g[r.k]=g[r.k]||{ref:r,entries:[]}).entries.push({val:v,raw,rawUnit:b.unit||r.u,date:b.date||"",unit:r.u,unitBad:!isFinite(v)});});Object.values(g).forEach(o=>o.entries.sort((a,b)=>(a.date||"").localeCompare(b.date||"")));return g;}
+function bloodByMarker(){const g={};(S.bloods||[]).forEach(b=>{const r=matchRef(b.name);if(!r)return;const raw=num(b.val),v=bloodNormB(r,b);(g[r.k]=g[r.k]||{ref:r,entries:[]}).entries.push({val:v,raw,rawUnit:b.unit||r.u,date:b.date||"",unit:r.u,unitBad:!isFinite(v),odd:!b.ok&&bloodOdd(r,bloodNorm(r,raw,b.unit))});});Object.values(g).forEach(o=>o.entries.sort((a,b)=>(a.date||"").localeCompare(b.date||"")));return g;}
 // Methylierungs-SNPs: Auffälligkeit hebt Benefit relevanter Nährstoffe
 const METHYL=[
   {k:"MTHFR_C677T",n:"MTHFR C677T",affects:"Folat-Methylierung",boosts:["Methylfolat","Methyl-B12","Riboflavin"]},
@@ -2712,7 +2722,8 @@ function dayWord(v){
   if(d>-8)return 'Leichter Rückgang';
   return 'Regression';
 }
-function trendArrow(cur,prev,downOk){if(cur==null||prev==null)return '';if(cur>prev)return ' <span style="color:var(--green);font-size:.72em;vertical-align:1px">▲</span>';if(cur<prev&&downOk)return ' <span style="color:var(--red);font-size:.72em;vertical-align:1px">▼</span>';return '';}
+// Pfeil gegen den eigenen Normalwert (30 Tage), nicht gegen gestern. Innerhalb einer halben Streuung: kein Pfeil (eigene Grenze).
+function trendArrow(cur,b){if(cur==null||!b||!(b.n>=4))return '';const z=(num(cur)-b.med)/Math.max(0.1,num(b.sd));if(Math.abs(z)<0.5)return '';const up=z>0;return ` <span style="color:var(--${up?'green':'red'});font-size:.72em;vertical-align:1px" role="img" aria-label="${up?'über':'unter'} deinem Normalwert">${up?'▲':'▼'}</span>`;}
 function prevDay(){const yd=dayDate(curDate);yd.setDate(yd.getDate()-1);return S.days[todayStr(yd)]||null;}
 // jüngster + vorheriger WHOOP-Wert (bis 21 Tage zurück) — fällt nicht auf 0 zurück
 // Heutiger Wert und der letzte davor (hoechstens 7 Tage zurueck) fuer den Pfeil
@@ -3469,10 +3480,10 @@ function vDash(){
   </div></div>`;
   if(scoreInfo)html+=scoreInfoModal(v,s);
   html+=lostGapBanner();
-  html+=illnessBanner()+bpReminder();
+  html+=illnessBanner()+shiftBanner()+bpReminder();
   html+=`<div class="status">
     ${curDate===todayStr()?`<span class="schip" id="dashLive">${_wLiveChip()}</span>`:''}
-    <span class="schip">HRV <b>${hrvT.v!=null?fmtDe(Math.round(num(hrvT.v)))+' ms'+trendArrow(hrvT.v,hrvT.prev,true):'–'}</b></span>
+    <span class="schip">HRV <b>${hrvT.v!=null?fmtDe(Math.round(num(hrvT.v)))+' ms'+trendArrow(hrvT.v,wBaseline('hrvMs',curDate,30)):'–'}</b></span>
     ${rhrT.v!=null?`<span class="schip">RHR <b>${rhrT.v}</b></span>`:''}
     ${w&&w.strain!=null?`<span class="schip">Strain <b style="color:${STRAIN_COL}">${String(w.strain).replace('.',',')}</b></span>`:''}
   </div>`;
@@ -3526,6 +3537,7 @@ function vDash(){
       return `<div class="trow" onclick="openVo2()"><span class="trow-l">VO₂max${r.prelim?' <span class="mut" style="font-weight:500">vorläufig</span>':''}</span><span class="trow-r"><b>${Math.round(r.v)}</b> <span class="xs mut">±${r.span}</span><span class="trow-cta">›</span></span></div>`;})()}
     ${(()=>{const sd=stepsDay(curDate);if(!sd)return '';return `<div class="trow" onclick="openSteps('${curDate}')"><span class="trow-l">Schritte</span><span class="trow-r"><b>${Math.round(sd.total).toLocaleString('de-DE')}</b><span class="trow-cta">›</span></span></div>`;})()}
   </div>`;
+  html+=effectsCard();
   html+=stressTile();
   const poa=paceOfAging();
   html+=`<div class="panel"><div class="between" style="gap:18px"><div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="lab">Pace of Aging</span><span class="pill" style="color:${poa.pace==null?KPICOL:poa.pace<1?'var(--green)':poa.pace>1?'var(--amber)':KPICOL}">${poa.pace!=null?fmtDe(poa.pace)+'×':'–'}</span><button class="infobtn" onclick="togglePaceInfo()" aria-label="Was ist Pace of Aging?">i</button></div>
@@ -4765,6 +4777,11 @@ function _ecgReV2(){let n=0;Object.keys(S.days||{}).forEach(k=>{(S.days[k].ecg||
   try{const q=ecgQuality(r.s,r.sec,0);if(!q.ok||!q.trim)return;const tf=Math.round(q.trim*r.s.length/r.sec),an=ecgAnalyze(r.s.slice(tf),r.sec-q.trim,0);
     r.an0=r.an;r.an=Object.assign(an,{trim:q.trim,re:2,why:(an.why||'')+' Neu ausgewertet: Die ersten '+fmtDe(q.trim)+' s waren gestört.'});r.q.trim=q.trim;n++;}catch(e){}});});
   if(n){_wBleLog('EKG neu ausgewertet (Anfang gestört): '+n);save();}return n;}
+/* 19.12.: Gespeicherte, nicht regelmaessige EKGs einmal auf doppelt gezaehlte Schlaege pruefen. Alte Einstufung bleibt in an1. */
+function _ecgReV3(){let n=0;Object.keys(S.days||{}).forEach(k=>{(S.days[k].ecg||[]).forEach(r=>{if(!r||!r.an||r.rv3||r.an.dbl||!Array.isArray(r.s)||!r.s.length||!(num(r.sec)>0))return;
+  r.rv3=1;n++;if(r.an.cls==='regelmaessig'||r.an.urgent)return;
+  try{const t=num(r.an.trim),an=ecgAnalyze(r.s.slice(Math.round(t*r.s.length/r.sec)),r.sec-t,0);if(an.dbl){r.an1=r.an;r.an=Object.assign(an,{re:3},t?{trim:t}:{});_wBleLog('EKG vom '+k+': Schläge doppelt gezählt, nicht auswertbar');}}catch(e){}});});
+  if(n)save();return n;}
 // Gilt ein gespeichertes EKG? Alte Messungen werden nachgeprueft, aber nie geloescht oder geaendert.
 const _ecgQc=new WeakMap();
 function ecgValid(r){if(!r||!r.an)return false;if(r.q)return !!r.q.ok;if(!Array.isArray(r.s)||!r.s.length)return false;
@@ -4790,6 +4807,7 @@ function ecgAnalyze(s,sec,liveHr){const n=s.length,fs=sec>0?n/sec:0,res={fs:Math
   // Lesbare Extremwerte nie verwerfen: speichern, nicht einordnen, klar warnen
   const mr=Math.max(...rr);if(mr>=3)return Object.assign(bad('Pause von '+fmtDe(Math.round(mr*10)/10)+' Sekunden bei lesbarer Kurve. Miss sofort noch einmal und lass es heute ärztlich abklären. '+HX_SOS),{urgent:true,pause:Math.round(mr*10)/10});
   if(hr<30||hr>200)return Object.assign(bad('Puls '+hr+' bei lesbarer Kurve. Das kann echt sein. Miss sofort noch einmal. Bleibt es so oder hast du Beschwerden, hol sofort ärztliche Hilfe. '+HX_SOS),{urgent:true});
+  {const db=ecgDouble(rr);if(db.n>=3)return Object.assign(bad('Atlas hat Herzschläge wahrscheinlich doppelt gezählt. Die Kurve ist nicht auswertbar. Das ist weder ein normaler noch ein auffälliger Befund. Miss neu: Arme ablegen, Finger leicht anfeuchten. Kommt das wieder, zeig die Kurve beim Arzt.'),{dbl:db.n,hr:Math.round(60/db.T),hrRaw:hr,ect:0});}
   const pd=liveHr>0&&Math.abs(hr-liveHr)>15;if(pd)res.pulseDiff=Math.round(hr-liveHr);   // kann bei Extraschlaegen echt sein: nicht verwerfen
   // Extraschlaege im EKG zuerst (plan-rhythmus 6.7): danach nRMSSD/TPR OHNE sie und ihre Nachbarn
   const ex=ecgEctopy(rr);Object.assign(res,{ect:ex.prem,ectPause:ex.pause});
@@ -4808,6 +4826,17 @@ function ecgAnalyze(s,sec,liveHr){const n=s.length,fs=sec>0?n/sec:0,res={fs:Math
   if(hr<=50)return Object.assign(res,{cls:'niedrig',why:'Niedriger Puls (≤ 50), Rhythmus regelmäßig. Bei Trainierten oft normal; bei Schwindel oder Ohnmacht beim Arzt abklären (Ruhe-EKG).'+exTxt});
   if(ex.prem>0)return Object.assign(res,{cls:'regel_ext',why:'Regelmäßiger Rhythmus mit Extraschlägen.'+exTxt+' Einzelne sind bei Gesunden häufig. Spürst du sie oft, beim Arzt ansprechen.'});
   return Object.assign(res,{cls:'regelmaessig',why:'Regelmäßiger Rhythmus. Im EKG: keine vorzeitigen Schläge in '+Math.round(sec)+' s.'});}
+/* Doppelt gezaehlte Schlaege (19.12.): Die Schlagsuche trifft bei Stoerung oder hoher T-Welle zweimal je Herzschlag.
+   Merkmal: 2 oder 3 kurze Abstaende hintereinander ergeben zusammen EINEN normalen Abstand T (+-12 %), einer davon
+   ist kuerzer als 0,40 s. Ein echter vorzeitiger Schlag hat danach eine Pause (Summe = 2 x T) und faellt nicht darunter.
+   Ab 3 solchen Stellen und wenn sie die Mehrheit der kurzen Abstaende erklaeren: Kurve nicht auswertbar. Nie
+   "regelmaessig" daraus machen. Eigene Grenzen. */
+function ecgDouble(rr){let best={n:0,T:0};if(rr.length<12)return best;const q=rr.slice().sort((a,b)=>a-b);
+  for(const p of [0.5,0.65,0.8,0.9]){const T=q[Math.floor((q.length-1)*p)],sh=0.78*T;if(!(T>=0.4&&T<=1.7)||rr.filter(v=>Math.abs(v-T)<=0.12*T).length<4)continue;let n=0,used=0;
+    for(let i=0;i<rr.length-1;i++){if(rr[i]>=sh)continue;let a=rr[i],mn=rr[i],hit=0;for(let k=1;k<=2&&i+k<rr.length&&rr[i+k]<sh;k++){a+=rr[i+k];mn=Math.min(mn,rr[i+k]);if(Math.abs(a-T)<=0.12*T&&mn<0.4){hit=k;break;}}
+      if(hit){n++;used+=hit+1;i+=hit;}}
+    if(used>=0.6*rr.filter(v=>v<sh).length&&n>best.n)best={n,T};}
+  return best;}
 /* Extraschlaege im 30-s-EKG (plan-rhythmus 6.7): Regeln PREM und PAUSE aus 6.2 (wRhythmClassify),
    ohne Score und ohne Bewegungstor. rr in Sekunden. skip = Indizes der Ereignis-Schlaege samt
    Nachbarn, die fuer nRMSSD/TPR wegfallen. Kein Untertyp aus dem EKG (Einkanal, Abtastrate unsicher). */
@@ -4816,6 +4845,7 @@ function ecgEctopy(rr){const ms=rr.map(x=>Math.round(x*1000)),cl=wRhythmClassify
     for(let k=e.i-1;k<=e.i+(e.cls==='bigem'?2*num(e.len):2);k++)skip.add(k);});
   return {prem,pause,skip};}
 const ECG_CLS={regelmaessig:['Regelmäßig','var(--green)'],regel_ext:['Regelmäßig mit Extraschlägen','var(--amber)'],niedrig:['Niedriger Puls','var(--amber)'],hoch:['Hoher Puls','var(--amber)'],unregelmaessig:['Unregelmäßig','var(--red)'],unklar:['Nicht eindeutig','var(--mut)']};
+const ecgCls=an=>an&&an.dbl?['Nicht auswertbar','var(--mut)']:ECG_CLS[(an||{}).cls]||ECG_CLS.unklar;
 window.ecgFinish=async function(){const me=_ecg;if(!me||me.state!=='rec')return;clearTimeout(me.to);
   const end=Date.now(),sec=Math.round((end-me.t0)/100)/10,gap=Math.max(num(me.gap),end-num(me.lastAt));me.state='check';_ecgRender();
   // Zuerst pruefen und speichern, dann das Band stoppen: so geht nichts verloren, wenn das Fenster geschlossen wird
@@ -4856,9 +4886,9 @@ function _ecgRender(){const e=_ecg;if(!e)return;let h=`<div class="coachmodal-in
   else if(e.state==='rec'){const left=Math.max(0,30-Math.round((Date.now()-e.t0)/1000));
     h+=`<div class="between" style="margin:10px 0 8px"><span class="sm">Noch <b>${left} s</b></span><span class="xs mut">${e.samples.length.toLocaleString('de-DE')} Messwerte</span></div>${ecgSvg(e.samples.slice(-600),340,140)}
       <button class="ghost" style="width:100%;margin-top:12px" onclick="closeEcg()">Abbrechen, nicht speichern</button>`;}
-  else if(e.state==='done'){const r=e.res;if(!r.an&&r.s&&r.sec){try{r.an=ecgAnalyze(r.s,r.sec,0);}catch(x){}}const an=r.an,cl=an?ECG_CLS[an.cls]||ECG_CLS.unklar:null;
+  else if(e.state==='done'){const r=e.res;if(!r.an&&r.s&&r.sec){try{r.an=ecgAnalyze(r.s,r.sec,0);}catch(x){}}const an=r.an,cl=an?ecgCls(an):null;
     if(an)h+=`<div class="panel" style="margin:10px 0 0;padding:12px 14px;border-color:${cl[1]}"><div class="between"><b style="color:${cl[1]};font-size:17px">${cl[0]}</b>${an.hr?`<span class="sm"><b>${an.hr}</b> bpm</span>`:''}</div>
-      <div class="xs" style="margin-top:4px;line-height:1.5">${escapeHtml(an.why)}${!ecgValid(r)?' Diese ältere Messung besteht die neue Qualitätsprüfung nicht. Atlas wertet sie nicht mehr. Miss erneut.':an.cls==='unklar'?' Die Kurve ist lesbar und gespeichert. Miss in Ruhe noch einmal.':''}</div>
+      <div class="xs" style="margin-top:4px;line-height:1.5">${escapeHtml(an.why)}${!ecgValid(r)?' Diese ältere Messung besteht die neue Qualitätsprüfung nicht. Atlas wertet sie nicht mehr. Miss erneut.':an.cls==='unklar'&&!an.dbl?' Die Kurve ist lesbar und gespeichert. Miss in Ruhe noch einmal.':''}</div>
       <div class="xs mut" style="margin-top:5px">Kein Medizinprodukt. Bei Beschwerden ärztlich abklären.</div></div>`;
     if(typeof hxEcgContextHtml==='function')h+=hxEcgContextHtml(r);
     h+=`<div class="xs mut" style="margin-top:6px">${new Date(r.at).toLocaleString('de-DE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${r.sec} s · ${r.n.toLocaleString('de-DE')} Messwerte</div>
@@ -5363,12 +5393,13 @@ function trainMain(){
   html+=`<div class="between" style="margin:24px 2px 10px;align-items:center"><span class="lab">Sätze / Muskelgruppe</span><button class="infobtn" onclick="openMuscleInfo()" aria-label="Wie lese ich das?">i</button></div>`+muscleAnalysis();
   // Körper-Entwicklung — Gewicht & Körperfett, unter den Trainingsdaten
   const wtc=weightTrendCheck();
-  const wtcCol=wtc?(wtc.status==='ontrack'?'#6f8fd0':wtc.status==='fast'?'#9C8DE0':'#8b90a0'):null;
+  const wtcCol=wtc?(wtc.status==='ontrack'?'#6f8fd0':wtc.status==='fast'?'#9C8DE0':/loss|gain/.test(wtc.status)?'var(--amber)':'#8b90a0'):null;
   html+=`<div class="panel" style="margin-top:12px"><div style="display:flex;gap:16px">
     ${bodyTrend('Gewicht',bd.wt,' kg',pf.weight,'var(--blue)','wt')}
     ${bodyTrend('Körperfett',bd.bf,' %',pf.bodyFat,'var(--purple)','bf')}
   </div>
-  ${wtc?`<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><div class="between"><span class="xs mut">Trend (14 Tage)</span><span class="xs" style="color:${wtcCol};font-weight:700">${wtc.pctWeek>0?'+':''}${wtc.pctWeek}%/Woche</span></div><div class="xs mut" style="margin-top:5px;line-height:1.5">${wtc.msg}</div></div>`:`<div class="xs mut" style="margin-top:12px">Trag ~2 Wochen lang morgens dein Gewicht ein. Dann prüft Atlas, ob dein Tempo zum Ziel passt (eher Muskel oder eher Fett).</div>`}
+  ${(()=>{const L=bd.wt.map(x=>x.d).filter(d=>bodyComp(d,'lean')!=null);if(!L.length)return '';const d=L[L.length-1],n=v=>fmtDe(v)+' kg';return `<div onclick="histNav=null;go('history')" style="cursor:pointer;border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><div class="between"><span class="sm">Magermasse <b>${n(bodyComp(d,'lean'))}</b></span><span class="sm">Fettmasse <b>${n(bodyComp(d,'fat'))}</b></span></div><div class="xs mut" style="margin-top:4px">Stand ${dayDate(d).toLocaleDateString('de-DE',{day:'numeric',month:'short'})} · Verlauf ansehen ›</div></div>`;})()}
+  ${wtc?`<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><div class="between"><span class="xs mut">Trend (14 Tage)</span><span class="xs" style="color:${wtcCol};font-weight:700">${wtc.pctWeek>0?'+':''}${fmtDe(wtc.pctWeek)} %/Woche</span></div><div class="xs mut" style="margin-top:5px;line-height:1.5">${wtc.msg}</div></div>`:`<div class="xs mut" style="margin-top:12px">Trag ~2 Wochen lang morgens dein Gewicht ein. Dann prüft Atlas, ob dein Tempo zum Ziel passt (eher Muskel oder eher Fett).</div>`}
   </div>`;
   // Trainingsfortschritt — hervorgehobener Knopf im lila Journal-Stil
   html+=`<div class="list-item coach-panel" style="display:flex;align-items:center;gap:14px;cursor:pointer;margin-top:12px" onclick="trainGo('fortschritt')"><span class="ni-ic" style="color:var(--purple);flex:0 0 auto">${ICONS['train']}</span><span style="flex:1;font-weight:600;font-size:16px">Trainingsfortschritt</span><span class="mut" style="font-size:20px;line-height:1;flex:0 0 auto">›</span></div>`;
@@ -5481,7 +5512,7 @@ function bodyChartModalHTML(){
     ${miniTrend(arr.map(x=>x.d),vals,col,title,unit,inv)}
     ${k==='bf'?'':(()=>{const tc=weightTrendCheck(),ew=arr.reduce((a,x,i)=>i?a+(x.v-a)*0.1:x.v,0),st=_wiSt?_wiSt():{};
       return `<div class="panel" style="margin-top:12px"><div class="between"><span class="lab">Trend (geglättet)</span><b class="serif-it" style="font-size:20px">${String(Math.round(ew*10)/10).replace('.',',')} kg</b></div>
-      ${tc?`<div class="xs" style="margin-top:6px;line-height:1.5">Tempo 14 Tage: <b>${tc.pctWeek>0?'+':''}${String(tc.pctWeek).replace('.',',')} % pro Woche</b>. Ziel ${goalLabel(S.profile.goal)}: ${String(tc.range[0]).replace('.',',')} bis ${String(tc.range[1]).replace('.',',')} %. ${tc.status==='ontrack'?'Im Ziel.':tc.status==='fast'?'Zu schnell.':'Zu langsam.'}</div>`:'<div class="xs mut" style="margin-top:6px">Tempo ab 5 Wiegungen in 14 Tagen.</div>'}
+      ${tc?`<div class="xs" style="margin-top:6px;line-height:1.5">Tempo 14 Tage: <b>${tc.pctWeek>0?'+':''}${String(tc.pctWeek).replace('.',',')} % pro Woche</b>. Ziel ${goalLabel(S.profile.goal)}: ${String(tc.range[0]).replace('.',',')} bis ${String(tc.range[1]).replace('.',',')} %. ${tc.status==='ontrack'?'Im Ziel.':tc.status==='fast'?'Zu schnell.':tc.status==='loss'?'Du nimmst ab.':tc.status==='gain'?'Du nimmst zu.':'Zu langsam.'}</div>`:'<div class="xs mut" style="margin-top:6px">Tempo ab 5 Wiegungen in 14 Tagen.</div>'}
       <div class="xs mut" style="margin-top:6px">${st.connected?'Quelle: Withings, Morgenwert je Tag. Abgleich automatisch.':'Withings nicht verbunden. Verbinden unter Verbindungen.'}</div></div>`;})()}
     <div class="lab" style="margin:14px 0 4px">Alle Messungen</div>
     <div>${arr.slice().reverse().map(x=>`<div class="between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="xs mut">${_dm(x.d)}</span><span class="sm"><b class="serif-it">${x.v}</b>${unit}</span></div>`).join('')}</div>
@@ -5850,6 +5881,14 @@ function foodScoreIntro(){return `<div class="coachmodal"><div class="coachmodal
   <button style="width:100%;margin-top:14px" onclick="dismissFoodIntro()">Los geht's</button>
 </div></div>`;}
 window.dismissFoodIntro=()=>{S.foodScoreSeen=true;save();render();};
+/* Energiebilanz (19.12.): Verbrauch, Essen und Gewicht nebeneinander. Essen nur aus vollstaendigen Tagen. */
+function energyCard(){const g=goals(),sl=_bodySlope(14),kb=[],fu=[];for(let i=1;i<=14;i++){const d=dayDate(curDate);d.setDate(d.getDate()-i);const k=todayStr(d),v=num(((S.days[k]||{}).whoop||{}).kcalBand);if(v>0&&i<=7)kb.push(v);if(foodDayFull(k))fu.push(mealSum(k).kcal);}
+  const av=a=>Math.round(a.reduce((x,y)=>x+y,0)/a.length),n=v=>Math.round(v).toLocaleString('de-DE'),wOk=sl&&sl.points>=5&&sl.spanDays>=8,bal=wOk?Math.round(sl.slope*KCAL_PER_KG/10)*10:null,wk=wOk?Math.round(sl.slope*70)/10:null;
+  const row=(l,v,t)=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="between"><span class="sm">${l}</span><b>${v}</b></div><div class="xs mut" style="margin-top:2px;line-height:1.5">${t}</div></div>`;
+  return `<div class="panel"><div class="sec-t" style="font-size:15px;margin-bottom:8px">Energiebilanz</div>
+    ${row('Verbrauch',n(g.tdee)+' kcal','Pro Tag. Grundlage für dein Ziel.'+(kb.length>=3?' Das Band misst im Schnitt '+n(av(kb))+' kcal. Krafttraining zählt dort zu wenig.':''))}
+    ${row('Gegessen',fu.length>=4?n(av(fu))+' kcal':'zu wenig eingetragen',fu.length>=4?'Pro Tag, Schnitt aus '+fu.length+' vollständigen Tagen.':fu.length+' von 4 nötigen vollständigen Tagen in 14 Tagen.')}
+    ${row('Gewicht',wk==null?'–':(wk>0?'+':wk<0?'−':'±')+fmtDe(Math.abs(wk))+' kg pro Woche',wk==null?'Ab 5 Wiegungen in 14 Tagen.':Math.abs(bal)<100?'Dein Gewicht ist stabil. Du isst etwa so viel, wie du verbrauchst.':'Das entspricht rechnerisch '+n(Math.abs(bal))+' kcal '+(bal<0?'zu wenig':'zu viel')+' pro Tag. Ein Teil davon kann Wasser sein.')}</div>`;}
 function vNutri(){
   const dd=day(),g=goals(),ms=mealSum();
   const left=Math.max(0,Math.round(g.kcal-ms.kcal));
@@ -5866,6 +5905,7 @@ function vNutri(){
     ${macros.map(([n,a,t,c])=>`<div class="between" style="margin-top:12px"><span class="lab" style="color:${c};font-weight:700">${n}</span><span class="sm mut">${Math.round(a)} / ${t}g <b class="serif-it" style="color:${c};font-size:17px;margin-left:6px">${t?Math.round(a/t*100):0}%</b></span></div>${barS(t?a/t*100:0,c)}`).join('')}
     <div class="xs" style="margin-top:14px"><a onclick="go('goals')" style="cursor:pointer;color:var(--purple);font-weight:600">Berechnung ansehen ›</a></div>
   </div>`;
+  html+=energyCard();
   html+=sh("01","Essen loggen");
   // Drei gleichwertige Kacheln: Foto · Barcode · Suchen
   const _svgNS='xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
@@ -7042,8 +7082,8 @@ function hxEcg(){const chk=hxChecked(),all=ecgAll(30).filter(x=>x.ok),last=all[0
   if(open.filter(x=>x.r.an.cls==='unklar'&&!x.r.an.urgent&&Date.now()-num(x.r.at)<7*864e5).length>=2)es=Math.max(2,es);
   const A=N?open.find(x=>num(x.r.at)>=N.end&&_ecgSev(x.r)===0)||null:null,Aq=N&&!A?open.find(x=>num(x.r.at)>=N.end)||null:null,ext=open.find(x=>num(x.r.an.ect)>=2),facts=[],co=[];
   if(N)facts.push({lvl:N.sev,t:'Nacht zum '+_hxD(N.k),txt:N.what.charAt(0).toUpperCase()+N.what.slice(1)+'.',why:'Möglich: wenig Schlaf, Stress, Koffein, Alkohol, Elektrolyte oder eine Rhythmusstörung.',err:_rhyErr(N.r,N.k)});
-  if(worst&&es>0)facts.push({lvl:es,t:'EKG vom '+dt(worst),txt:(ECG_CLS[worst.r.an.cls]||ECG_CLS.unklar)[0]+(worst.r.an.hr?', '+worst.r.an.hr+' bpm':'')+'. '+(worst.r.an.urgent?worst.r.an.why:''),why:worst.r.an.cls==='unregelmaessig'?'Möglich: Vorhofflimmern, viele Extraschläge oder eine unruhige Messung.':num(worst.r.an.ect)>=2?'Möglich: Stress, Koffein, wenig Schlaf, Elektrolyte oder eine Rhythmusstörung.':worst.r.an.cls==='unklar'?'Möglich: Atmung, Bewegung, Extraschläge oder eine Rhythmusstörung.':worst.r.an.cls==='hoch'?'Möglich: Belastung, Stress, Koffein, Infekt oder eine Rhythmusstörung.':'Möglich: guter Trainingszustand, Medikamente oder eine Störung.',err:_ecgErr(worst.r)});
-  if(last&&last!==worst)facts.push({lvl:_ecgSev(last.r),t:'Letztes EKG, '+dt(last),txt:(ECG_CLS[last.r.an.cls]||ECG_CLS.unklar)[0]+', '+last.r.an.hr+' bpm.'+(es>=3?' Das hebt den früheren Befund nicht auf.':'')});
+  if(worst&&es>0)facts.push({lvl:es,t:'EKG vom '+dt(worst),txt:ecgCls(worst.r.an)[0]+(worst.r.an.hr?', '+worst.r.an.hr+' bpm':'')+'. '+(worst.r.an.urgent?worst.r.an.why:''),why:worst.r.an.cls==='unregelmaessig'?'Möglich: Vorhofflimmern, viele Extraschläge oder eine unruhige Messung.':num(worst.r.an.ect)>=2?'Möglich: Stress, Koffein, wenig Schlaf, Elektrolyte oder eine Rhythmusstörung.':worst.r.an.dbl?'Möglich: Bewegung, trockene Finger oder schlechter Kontakt.':worst.r.an.cls==='unklar'?'Möglich: Atmung, Bewegung, Extraschläge oder eine Rhythmusstörung.':worst.r.an.cls==='hoch'?'Möglich: Belastung, Stress, Koffein, Infekt oder eine Rhythmusstörung.':'Möglich: guter Trainingszustand, Medikamente oder eine Störung.',err:_ecgErr(worst.r)});
+  if(last&&last!==worst)facts.push({lvl:_ecgSev(last.r),t:'Letztes EKG, '+dt(last),txt:ecgCls(last.r.an)[0]+', '+last.r.an.hr+' bpm.'+(es>=3?' Das hebt den früheren Befund nicht auf.':'')});
   let link='';if(N&&ext)link='Nacht und EKG vom '+dt(ext)+' zeigen beide vorzeitige Schläge. Das spricht eher für echte Extraschläge als für einen Messfehler.';
   else if(N&&worst&&es>=3)link='Nacht und EKG sind beide auffällig. Das macht eine Abklärung wichtiger.';
   else if(N&&A)link='Das EKG nach dieser Nacht zeigt das Muster nicht. 30 Sekunden zeigen nur einen Moment und widerlegen die Nacht nicht.';
@@ -7062,7 +7102,7 @@ function hxEcg(){const chk=hxChecked(),all=ecgAll(30).filter(x=>x.ok),last=all[0
   const act=lvl===4?'Miss sofort noch einmal. Bleibt es so, hol sofort ärztliche Hilfe. '+HX_SOS:lvl===3?'Lass das zeitnah ärztlich abklären. Zeig die EKG-Kurve und die Nacht. Bis dahin kein hartes Training. '+HX_SOS:N&&N.sev===2?(A?'':'Starte jetzt ein EKG. ')+'Sprich beim Arzt ein Langzeit-EKG (24–48 h) an.':lvl===2?'Miss in Ruhe noch einmal. Bleibt es so, zeig die Kurven beim Arzt.':lvl===1?'Mach ein EKG, sobald du ein Stolpern spürst.':'';
   const t=lvl>=3?(N&&es>=3?'EKG und Nacht auffällig':es>=3?'EKG auffällig':'Nacht zum '+_hxD(N.k)+' auffällig'):lvl>0?(N?(ext?'Extraschläge in Nacht und EKG':A?'Nacht auffällig, EKG ohne Wiederholung':Aq?'Nacht auffällig, EKG klärt es nicht':'Nacht auffällig, EKG fehlt'):'EKG im Blick behalten'):last?'Letztes EKG ohne Auffälligkeit':'Noch kein gültiges EKG';
   return {id:'rhythmus',cause:'Rhythmus',lvl:!lvl&&!last?-1:lvl,t,facts,link:link+(co.length?' Dazu passende Werte: '+co.join(', ')+'. Eine Ursache ist damit nicht bewiesen.':(N||es>0)?' Bei den vorhandenen Werten aus derselben Zeit fällt sonst nichts auf.':'')+(lvl>0&&hxStackTxt()?' '+hxStackTxt():''),act,check:lvl>=2,
-    txt:lvl>0?'':last?'EKG vom '+dt(last)+': '+(ECG_CLS[last.r.an.cls]||ECG_CLS.unklar)[0].toLowerCase()+', '+last.r.an.hr+' bpm. Es gilt nur für diese 30 Sekunden.'+(old?' Frühere Befunde hast du am '+new Date(chk).toLocaleDateString('de-DE')+' als abgeklärt markiert.':''):'Ein EKG zeigt 30 Sekunden deines Rhythmus. Die Nacht zeigt mehrere Stunden.',
+    txt:lvl>0?'':last?'EKG vom '+dt(last)+': '+ecgCls(last.r.an)[0].toLowerCase()+', '+last.r.an.hr+' bpm. Es gilt nur für diese 30 Sekunden.'+(old?' Frühere Befunde hast du am '+new Date(chk).toLocaleDateString('de-DE')+' als abgeklärt markiert.':''):'Ein EKG zeigt 30 Sekunden deines Rhythmus. Die Nacht zeigt mehrere Stunden.',
     btn:'EKG starten',src:'EKG-Stufen nach WHOOP (FDA K243236), Auswertung von Atlas. Screen, keine Diagnose',N,last};}
 function hxEcgContextHtml(r){if(!ecgValid(r))return '';const f=hxEcg();
   if(!f.last||f.last.r.at!==r.at)return `<div class="sm mut" style="margin-top:12px;line-height:1.5">Das ist eine ältere Messung. Die aktuelle Lage steht auf der Herzseite.</div>`;
@@ -7172,7 +7212,7 @@ const _errTxt=e=>e.p==null?'Messfehler: nicht schätzbar':'Messfehler: ca. '+e.p
 function hxRow(f){const L=HX_LVL[f.lvl]||HX_LVL[0],facts=(f.facts||[]).filter(x=>x.lvl>0||f.cause==='Rhythmus').slice().sort((a,b)=>b.lvl-a.lvl);
   return `<details class="hx-f" ${_hxOpen.has(f.id)?'open':''} ontoggle="hxTog('${f.id}',this.open)"><summary><span class="hx-dot" style="background:${L[1]}"></span><span class="hx-ft">${escapeHtml(f.cause||f.t)}${f.cause?`<small class="hx-what">${escapeHtml(f.t)}</small>`:''}${(facts[0]||f).why?`<small>${escapeHtml((facts[0]||f).why)}</small>`:''}${(facts[0]||f).err?`<small>${_errTxt((facts[0]||f).err)}</small>`:''}</span><span class="hx-tag" style="${f.lvl>=3?'color:'+L[1]:''}">${L[0]}</span></summary>
   <div class="hx-fb">${facts.map(x=>`<p><b>${escapeHtml(x.t)}</b><br>${escapeHtml(x.txt)}${x.why&&x!==facts[0]?' '+escapeHtml(x.why):''}${x.err?`<small class="hx-err">${_errTxt(x.err)}${x.err.why.length?' ('+escapeHtml(x.err.why.join(', '))+')':''}</small>`:''}</p>`).join('')}${facts.some(x=>x.err&&x.err.p!=null)?'<p class="hx-src">Die Prozentwerte sind eine Schätzung von Atlas und nicht medizinisch geprüft. Sie senken keine Stufe.</p>':''}${f.txt?`<p>${escapeHtml(f.txt)}${!facts.length&&f.why?' '+escapeHtml(f.why):''}</p>`:''}${f.link?`<p class="hx-link">${escapeHtml(f.link)}</p>`:''}${f.act?`<p class="hx-act">${escapeHtml(f.act)}</p>`:''}
-  <div class="hx-btns">${f.btn?`<button class="sm" onclick="openEcg()">${escapeHtml(f.btn)}</button>`:''}<button class="sec sm" onclick="hxAsk('${f.page||'herz'}','${f.id}')">Atlas fragen</button>${f.check?`<button class="ghost sm" onclick="hxCheck()">Ärztlich abgeklärt</button>`:''}</div>${f.src?`<p class="hx-src">${escapeHtml(f.src)}.</p>`:''}</div></details>`;}
+  <div class="hx-btns">${f.btn?`<button class="sm" onclick="openEcg()">${escapeHtml(f.btn)}</button>`:''}<button class="sec sm" onclick="hxAsk('${f.page||'herz'}','${f.id}')">Atlas fragen</button>${f.id==='atmung'?`<button class="sec sm" onclick="openTrend('spo2Min')">Verlauf ansehen</button>`:''}${f.check?`<button class="ghost sm" onclick="hxCheck()">Ärztlich abgeklärt</button>`:''}</div>${f.src?`<p class="hx-src">${escapeHtml(f.src)}.</p>`:''}</div></details>`;}
 // hoechstens 3 Karten offen sichtbar, dringende (ab Stufe 3) immer
 function hxCards(page,L){const show=L.filter((f,i)=>f.lvl>=3||i<3),rest=L.filter(f=>show.indexOf(f)<0),k='more_'+page;hxList(page,L);
   return show.map(hxRow).join('')+(rest.length?`<details class="hx-more" ${_hxOpen.has(k)?'open':''} ontoggle="hxTog('${k}',this.open)"><summary>Weitere Hinweise (${rest.length})</summary>${rest.map(hxRow).join('')}</details>`:'');}
@@ -7290,7 +7330,7 @@ function hxNightHtml(H){const w=H.nk?_vitW(H.nk):{},hm=x=>x==null?'–':String(M
 function hxRhythmHtml(H){const L=ecgAll(30).slice(0,5),last=H.ecg.last;
   return hxSec('Rhythmus und EKG','Die Nacht zeigt mehrere Stunden, das EKG 30 Sekunden.')+vitRhythm()+`<section class="panel"><div class="between"><h3 class="hx-h">EKG</h3><span class="sm mut">${last?'Zuletzt gültig: '+_hxD(last.k):'Noch kein gültiges EKG'}</span></div>
     <button style="width:100%;min-height:48px;margin-top:12px" onclick="openEcg()">EKG starten</button>
-    ${L.length?`<div style="margin-top:12px">${L.map(x=>{const c=ECG_CLS[(x.r.an||{}).cls]||ECG_CLS.unklar;return `<button class="hx-line" onclick="openEcgRec('${x.k}',${x.i})"><span>${new Date(x.r.at).toLocaleString('de-DE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span><span style="color:${x.ok?c[1]:'var(--mut)'}">${x.ok?c[0]:'nicht gewertet'}</span></button>`;}).join('')}</div>`:''}</section>`;}
+    ${L.length?`<div style="margin-top:12px">${L.map(x=>{const c=ecgCls(x.r.an);return `<button class="hx-line" onclick="openEcgRec('${x.k}',${x.i})"><span>${new Date(x.r.at).toLocaleString('de-DE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span><span style="color:${x.ok?c[1]:'var(--mut)'}">${x.ok?c[0]:'nicht gewertet'}</span></button>`;}).join('')}</div>`:''}</section>`;}
 function hxGoalsHtml(){const G=hxGoals();G.forEach(g=>{g.goal=true;});_hxF.herz=Object.assign(_hxF.herz||{},Object.fromEntries(G.map(g=>[g.id,g])));
   return hxSec('Zielbild','Leistungssport und Longevity. Ein offenes Ziel ist kein Warnzeichen.')+`<section class="panel">${G.map(g=>`<details class="hx-f hx-goal" ${_hxOpen.has(g.id)?'open':''} ontoggle="hxTog('${g.id}',this.open)"><summary><span class="hx-ft">${g.n} <small style="display:inline">${g.u}</small></span>
     <span class="hx-steps"><span><small>Jetzt</small><b>${escapeHtml(g.cur||'–')}</b></span><span><small>Nächster Schritt</small><b>${escapeHtml(g.next||'–')}</b></span><span><small>Optimum${g.prov?', vorläufig':''}</small><b>${escapeHtml(g.opt||'–')}</b></span></span>${g.wait?`<span class="hx-wait">${escapeHtml(g.wait)}</span>`:''}</summary>
@@ -9490,7 +9530,7 @@ let labOpen=new Set(); let _labBusy=false;
 let labTab=(()=>{try{return localStorage.getItem('atlas_labtab')||'blut';}catch(e){return 'blut';}})();
 window.setLabTab=k=>{labTab=k;try{localStorage.setItem('atlas_labtab',k);}catch(e){}render();};
 function _labRow(k,o){const last=o.entries[o.entries.length-1],st=refStatus(o.ref,last.val),rr=refRange(o.ref),ok=isFinite(last.val);
-  const gl=ok?guideLevel(k,last.val):null,hl=hxLab(k),old=!!(hl||{}).old,col=!ok||old?'var(--mut)':hxLabSev(hl)>=3?'var(--red)':hxLabSev(hl)>0?'var(--amber)':'var(--green)',stx=!ok?'Einheit prüfen':old?'alter Wert':gl==='kritisch'?'kritisch laut Guide':gl==='erhoeht'?'nicht im Guide-Ziel':st==='low'?'unter Optimum':st==='high'?'über Optimum':'im Ziel';
+  const gl=ok?guideLevel(k,last.val):null,hl=hxLab(k),old=!!(hl||{}).old,col=!ok||old?'var(--mut)':hxLabSev(hl)>=3?'var(--red)':hxLabSev(hl)>0?'var(--amber)':'var(--green)',stx=last.odd?'nicht plausibel':!ok?'Einheit prüfen':old?'alter Wert':gl==='kritisch'?'kritisch laut Guide':gl==='erhoeht'?'nicht im Guide-Ziel':st==='low'?'unter Optimum':st==='high'?'über Optimum':'im Ziel';
   const v=ok?fmtDe(Math.round(last.val*100)/100):escapeHtml(last.raw+' '+last.rawUnit),open=labOpen.has(k),multi=o.entries.length>1;
   const pos=ok&&rr.hi>rr.lo?clamp(20+(last.val-rr.lo)/(rr.hi-rr.lo)*60,2,98):null;
   return `<div class="lab-row"><button class="lab-hit" onclick="toggleLabMarker('${k}')" aria-expanded="${open}">
@@ -9540,7 +9580,7 @@ function vHealth(inHub){
 window.labPick=k=>{_hxOpen.add('labin');render();setTimeout(()=>{const m=document.getElementById('b_mk'),v=document.getElementById('b_val');if(m)m.value=k;if(v){v.scrollIntoView({block:'center'});v.focus();}},60);};
 window.parseBlood=()=>{const raw=($("#b_raw").value||"").trim();if(!raw)return;raw.split("\n").forEach(line=>{const m=line.trim().match(/^(.+?)[\s:]+([\d.,]+)\s*(\S+)?$/);if(m)S.bloods.push({name:m[1].trim(),val:m[2].replace(",","."),unit:m[3]||"",date:curDate})});save();flash("Eingelesen");render()};
 window.delBlood=i=>{S.bloods.splice(i,1);save();render()};
-window.addBloodMarker=()=>{const k=$("#b_mk").value,v=($("#b_val").value||"").trim();if(!v){flash("Wert fehlt");return;}const ref=BLOODREF.find(r=>r.k===k);if(!ref)return;S.bloods.push({name:ref.n,val:v.replace(",","."),unit:ref.u,date:($("#b_date")&&$("#b_date").value)||curDate});save();flash(ref.n+" gespeichert");render();};
+window.addBloodMarker=()=>{const k=$("#b_mk").value,v=($("#b_val").value||"").trim();if(!v){flash("Wert fehlt");return;}const ref=BLOODREF.find(r=>r.k===k);if(!ref)return;const odd=bloodOdd(ref,num(v.replace(",",".")));if(odd&&!confirm(ref.n+' '+v+' '+ref.u+' ist kein plausibler Wert. Trotzdem speichern und bewerten?'))return;S.bloods.push({name:ref.n,val:v.replace(",","."),...(odd?{ok:1}:{}),unit:ref.u,date:($("#b_date")&&$("#b_date").value)||curDate});save();flash(ref.n+" gespeichert");render();};
 window.toggleLabMarker=k=>{if(labOpen.has(k))labOpen.delete(k);else labOpen.add(k);render();};
 window.analyzeLab=async()=>{
   const base=coachBase();if(!base){flash("Analyse braucht dein Backend (Coach)");return;}
@@ -9619,7 +9659,8 @@ window.saveJournal=()=>{jAuto();flash("Journal gespeichert");render();};
 const TREND_M={
  atlasScore:{n:'Atlas Overall',u:'',fn:d=>{const dd=S.days[d];return dd&&dayHasData(dd)?dayScore(d):null;}},
  recScore:{n:'Erholung',u:'%',fn:d=>whoopVal(d,'recoveryScore')},
- hrv:{n:'HRV',u:' ms',fn:d=>whoopVal(d,'hrvMs')},
+ hrv:{n:'HRV',u:' ms',fn:d=>whoopVal(d,'hrvMs'),
+   note:d=>{const v=whoopVal(d,'sdnnMs'),b=wBaseline('hrvMs',d,30);return (b&&b.n>=4?'Dein Normalwert: '+Math.round(b.med)+' ms (30 Tage, gleiches Band). ':'')+(v!=null?'SDNN, die gesamte Schwankung der Nacht: '+Math.round(v)+' ms.':'');}},
  rhr:{n:'Ruhepuls',u:' bpm',fn:d=>whoopVal(d,'rhr'),inv:1},
  spo2:{n:'Blut-O₂ (Schlaf)',u:' %O',fn:d=>whoopVal(d,'spo2'),
    note:d=>{const w=(S.days[d]||{}).whoop||{};if(w.spo2Min==null)return '';return 'Median aus '+(w.spo2N||'mehreren')+' Messfenstern der Nacht, tiefstes Fenster '+w.spo2Min+' %. Unter 90 % öfter: mit einem Arzt abklären.';}},
@@ -9640,11 +9681,18 @@ const TREND_M={
  slLatency:{n:'Einschlaf-Latenz',u:' min',fn:d=>whoopVal(d,'slLatency'),inv:1},
  slWakes:{n:'Aufwachvorgänge',u:'',fn:d=>whoopVal(d,'slWakes'),inv:1},
  slDist:{n:'Störungen',u:'',fn:d=>whoopVal(d,'slDist'),inv:1},
- strainDay:{n:'Belastung (Strain)',u:'',fn:d=>whoopVal(d,'dayStrain')!=null?whoopVal(d,'dayStrain'):whoopVal(d,'strain')},
+ strainDay:{n:'Belastung (Strain)',u:'',note:d=>{const v=whoopVal(d,'hrMaxDay');return v!=null?'Höchster Puls an diesem Tag: '+Math.round(v)+' bpm.':'';},fn:d=>whoopVal(d,'dayStrain')!=null?whoopVal(d,'dayStrain'):whoopVal(d,'strain')},
  sleepDebt:{n:'Schlafschuld',u:' min',fn:d=>whoopVal(d,'sleepDebt'),inv:1},
  naps:{n:'Nickerchen',u:' min',fn:d=>whoopVal(d,'napMin')},
  slDeep:{n:'Tiefschlaf',u:' h',fn:d=>whoopVal(d,'slDeep')},
  slRem:{n:'REM-Schlaf',u:' h',fn:d=>whoopVal(d,'slRem')},
+ spo2Min:{n:'Tiefster Blut-O₂ der Nacht',u:' %O',fn:d=>whoopVal(d,'spo2Min'),
+   note:d=>{const w=(S.days[d]||{}).whoop||{},K=[];for(let i=0;i<30;i++){const x=dayDate(d);x.setDate(x.getDate()-i);const v=whoopVal(todayStr(x),'spo2Min');if(v!=null)K.push(v);}const lo=K.filter(v=>v<90).length;
+     return 'Tiefstes von '+(w.spo2N||'mehreren')+' Messfenstern'+(w.spo2Low!=null?', '+w.spo2Low+' davon unter 90 %':'')+'. Unter 90 % in '+lo+' von '+K.length+' Nächten. Ein lockeres Band misst oft zu tief.'+(lo>=3?' Trag es fester. Bleibt es so, sprich es beim Arzt an.':'');}},
+ stressDay:{n:'Stress am Tag',u:'',fn:d=>{const st=((S.days[d]||{}).whoop||{}).stress;return st&&st.avg!=null?st.avg:null;},inv:1},
+ stressNight:{n:'Stress im Schlaf',u:'',fn:d=>{const st=((S.days[d]||{}).whoop||{}).stress;return st&&st.slp&&st.slp.v===2&&st.slp.avg!=null?st.slp.avg:null;},inv:1},
+ hrMax:{n:'Höchster Puls am Tag',u:' bpm',fn:d=>whoopVal(d,'hrMaxDay')},
+ sdnn:{n:'SDNN',u:' ms',fn:d=>whoopVal(d,'sdnnMs')},
 };
 const _calIcon='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 2.5v4M16 2.5v4" stroke-linecap="round"/></svg>';
 const _icPulse='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>';
@@ -9795,7 +9843,7 @@ function trendMarkup(m,dates,vals){
     <div class="trend-stats">
       <div class="trend-stat"><b>${latest==null?'–':_fmtU(latest,m.u)}</b><span class="tl">Aktuell</span>${(_trendKey==='recScore'||_trendKey==='recScore2')&&latestDs&&_wPartNight((S.days[latestDs]||{}).whoop)?'<span class="tl" style="color:var(--amber)">Nacht unvollständig</span>':''}</div>
       <div class="trend-stat"><b>${mean==null?'–':_fmtU(mean,m.u)}</b><span class="tl">Ø Zeitraum</span></div>
-    </div>${m.note&&latestDs?(()=>{let t='';try{t=m.note(latestDs);}catch(e){}return t?`<div class="xs mut" style="margin:8px 2px 0;line-height:1.5">${t}</div>`:'';})():''}
+    </div>${m.note&&latestDs?(()=>{let t='';try{t=m.note(latestDs);}catch(e){}return t?`<div class="xs mut" style="margin:8px 2px 12px;line-height:1.5">${t}</div>`:'';})():''}
     <div class="trend-card">
       <div class="trend-read" id="tRead">${latest==null?'<span>keine Daten</span>':`<b>${_fmtU(latest,m.u)}</b><span>${latestDs?_trendReadDate(latestDs):'aktuell'}</span>`}</div>
       ${trendChart(dates,vals,m)}
@@ -9834,7 +9882,7 @@ function trendChart(dates,vals,m){
   const idx=[];vals.forEach((v,i)=>{if(v!=null)idx.push(i);});
   if(!idx.length)return `<div class="xs mut" style="padding:44px 4px;text-align:center">Noch keine Daten in diesem Zeitraum.</div>`;
   const nn=idx.map(i=>vals[i]);let lo=Math.min.apply(null,nn),hi=Math.max.apply(null,nn);
-  if(lo===hi){lo-=1;hi+=1;}const pad=(hi-lo)*0.16;lo-=pad;hi+=pad;const rng=hi-lo||1;
+  if(lo===hi){lo-=1;hi+=1;}const pad=(hi-lo)*0.16;lo-=pad;hi+=pad;if(m.u===' %O')hi=Math.min(100,hi);const rng=hi-lo||1;
   const w=380,H=190,pl=42,pr=10,pt=12,pb=24,pw=w-pl-pr,ph=H-pt-pb,n=vals.length;
   const x=i=>pl+(n<=1?pw/2:i*(pw/(n-1))),y=v=>pt+ph-((v-lo)/rng)*ph;
   const line=idx.map(i=>x(i).toFixed(1)+','+y(vals[i]).toFixed(1)).join(' ');
@@ -9845,7 +9893,7 @@ function trendChart(dates,vals,m){
   _tc={dates,vals,pl,pw,pt,ph,n,lo,rng,unit:m.u,pts:idx.map(i=>({i,v:vals[i]})),latest:vals[li],latestDs:dates[li],lastI:null};
   return `<svg viewBox="0 0 ${w} ${H}" style="width:100%;height:auto;display:block;touch-action:pan-y">
     <defs><linearGradient id="tgar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".16"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>
-    ${grid.map(v=>`<line x1="${pl}" y1="${y(v).toFixed(1)}" x2="${(pl+pw).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="rgba(255,255,255,.07)"/><text x="${pl-9}" y="${(y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="#8b90a0">${(m.u===' °C'||m.u===' %O')?_fmtU(v,m.u):_rnd(v)+uu}</text>`).join('')}
+    ${grid.map(v=>`<line x1="${pl}" y1="${y(v).toFixed(1)}" x2="${(pl+pw).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="rgba(255,255,255,.07)"/><text x="${pl-9}" y="${(y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="#8b90a0">${m.u===' %O'?Math.round(v)+' %':m.u===' °C'?_fmtU(v,m.u):_rnd(v)+uu}</text>`).join('')}
     <polygon points="${area}" fill="url(#tgar)"/>
     <polyline points="${line}" fill="none" stroke="#e6e8f0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
     ${idx.map(i=>`<circle cx="${x(i).toFixed(1)}" cy="${y(vals[i]).toFixed(1)}" r="2.4" fill="#e6e8f0"/>`).join('')}
@@ -10054,8 +10102,8 @@ window.setHistRange=n=>{histRange=n;try{localStorage.setItem('atlas_hrange',n);}
 function _hDates(n){const out=[];for(let i=n-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);out.push(todayStr(d));}return out;}
 function hChart(o){const D=o.dates,V=D.map(d=>{try{const v=o.fn(d);return v==null||!isFinite(v)||(o.zeroNull&&+v===0)?null:+v;}catch(e){return null;}});   // zeroNull: Teil-Scores liefern 0 statt 'kein Wert'
   const have=V.filter(v=>v!=null);const dec=o.dec!=null?o.dec:1,f=v=>v==null?'–':fmtDe(Math.round(v*Math.pow(10,dec))/Math.pow(10,dec));
-  const last=(()=>{for(let i=V.length-1;i>=0;i--)if(V[i]!=null)return {v:V[i],d:D[i]};return null;})(),avg=have.length?have.reduce((a,x)=>a+x,0)/have.length:null;
-  const head=`<div class="between" style="align-items:baseline;gap:8px"><span class="sm" style="font-weight:600">${o.t}</span><span class="xs mut" style="white-space:nowrap">${last?`<b style="color:var(--txt);font-size:15px">${f(last.v)}</b>${o.u||''}`:'–'}${avg!=null?` · Ø ${f(avg)}`:''}</span></div>`;
+  const last=(()=>{for(let i=V.length-1;i>=0;i--)if(V[i]!=null)return {v:V[i],d:D[i]};return null;})(),fullN=o.full?V.filter((v,i)=>v!=null&&o.full(D[i])).length:0,hv=o.full?V.filter((v,i)=>v!=null&&o.full(D[i])):have,avg=hv.length&&(!o.full||fullN>=4)?hv.reduce((a,x)=>a+x,0)/hv.length:null;
+  const head=`<div class="between" style="align-items:baseline;gap:8px"><span class="sm" style="font-weight:600">${o.t}</span><span class="xs mut" style="white-space:nowrap">${last?`<b style="color:var(--txt);font-size:15px">${f(last.v)}</b>${o.u||''}`:'–'}${avg!=null?` · Ø ${f(avg)}`:''}</span></div>${o.full&&have.length?`<div class="xs mut" style="margin-top:3px">${fullN>=4?'Ø aus '+fullN+' vollständigen Tagen':'Zu wenig eingetragen für einen Durchschnitt ('+fullN+' von 4 vollständigen Tagen)'}</div>`:''}`;
   if(have.length<1)return `<div class="hch">${head}<div class="xs mut" style="padding:14px 0 4px">Noch keine Werte in diesem Zeitraum.</div></div>`;
   const W=340,H=118,L=34,R=6,T=8,B=18,cw=W-L-R,ch=H-T-B;
   let lo=o.ymin!=null?o.ymin:Math.min(...have,o.target!=null?o.target:Infinity,o.band?o.band[0]:Infinity),hi=o.ymax!=null?o.ymax:Math.max(...have,o.target!=null?o.target:-Infinity,o.band?o.band[1]:-Infinity);
@@ -10107,17 +10155,23 @@ function histMain(){const D=_hDates(histRange);const tv=k=>TREND_M[k].fn;
     hChart({dates:D,t:'Aufwachvorgänge',fn:tv('slWakes'),kind:'bar',dec:0,col:'var(--mut)',tap:"openTrend('slWakes')"})]);
   h+=histSec('Erholung','var(--green)',hChart({dates:D,t:'Erholung',u:' %',fn:tv('recScore'),ymin:0,ymax:100,dec:0,zones:recZ,col:'var(--txt)',dotCol:recC,tap:"openTrend('recScore')"}),[
     hChart({dates:D,t:'HRV',u:' ms',fn:tv('hrv'),dec:0,col:'var(--green)',base:base('hrvMs'),tap:"openTrend('hrv')"}),
+    hChart({dates:D,t:'SDNN',u:' ms',fn:tv('sdnn'),dec:0,col:'var(--green)',tap:"openTrend('sdnn')"}),
     hChart({dates:D,t:'Ruhepuls',u:' bpm',fn:tv('rhr'),dec:0,col:'var(--red)',base:base('rhr'),tap:"openTrend('rhr')"}),
     hChart({dates:D,t:'Atemfrequenz',u:' /min',fn:tv('respRate'),dec:1,col:'var(--mut)',base:base('respRate'),tap:"openTrend('respRate')"}),
     hChart({dates:D,t:'Blut-O₂ (Schlaf)',u:' %',fn:tv('spo2'),ymin:85,ymax:100,dec:0,col:'var(--blue)',tap:"openTrend('spo2')"}),
+    hChart({dates:D,t:'Tiefster Blut-O₂ der Nacht',u:' %',fn:tv('spo2Min'),ymin:70,ymax:100,dec:0,zones:[[70,90,'var(--amber)']],col:'var(--blue)',tap:"openTrend('spo2Min')"}),
     hChart({dates:D,t:'Hauttemperatur',u:' °C',fn:tv('skin'),dec:1,col:HCOL.A,base:base('skinTemp'),tap:"openTrend('skin')"})]);
   h+=histSec('Belastung',HCOL.A,hChart({dates:D,t:'Strain',fn:tv('strainDay'),kind:'bar',ymin:0,ymax:21,dec:1,col:HCOL.A,tap:"openTrend('strainDay')"}),[
     hChart({dates:D,t:'Schritte',fn:d=>{try{const x=stepsDay(d);return x&&x.total>0?x.total:null;}catch(e){return null;}},kind:'bar',dec:0,col:HCOL.A,band:[8000,12000],bl:'8.000–12.000 (Guide)'}),
-    hChart({dates:D,t:'Zone 2 / Cardio',u:' min',fn:d=>num(dayRO(d).cardioMin)||null,kind:'bar',dec:0,col:HCOL.P})]);
+    hChart({dates:D,t:'Zone 2 / Cardio',u:' min',fn:d=>num(dayRO(d).cardioMin)||null,kind:'bar',dec:0,col:HCOL.P}),
+    hChart({dates:D,t:'Höchster Puls',u:' bpm',fn:tv('hrMax'),dec:0,col:'var(--red)',tap:"openTrend('hrMax')"}),
+    hChart({dates:D,t:'Stress am Tag (0–3)',fn:tv('stressDay'),ymin:0,ymax:3,dec:1,col:HCOL.A,tap:"openTrend('stressDay')"}),
+    hChart({dates:D,t:'Stress im Schlaf (0–3)',fn:tv('stressNight'),ymin:0,ymax:3,dec:1,col:HCOL.P,tap:"openTrend('stressNight')"}),oldWorkoutsHtml()]);
+  const cp=[['lean','Magermasse'],['fat','Fettmasse'],['mus','Muskelmasse'],['h2o','Körperwasser'],['bone','Knochenmasse']].filter(([f])=>D.some(d=>bodyComp(d,f)!=null));
   h+=histSec('Körper','var(--purple)',hChart({dates:D,t:'Gewicht',u:' kg',fn:d=>{const e=bodyState().wt.find(x=>x.d===d);return e?e.v:null;},dec:1,col:'var(--purple)'}),[
-    hChart({dates:D,t:'Körperfett',u:' %',fn:d=>{const e=bodyState().bf.find(x=>x.d===d);return e?e.v:null;},dec:1,col:'var(--purple)'})]);
-  h+=histSec('Ernährung',HCOL.A,hChart({dates:D,t:'Kalorien',u:' kcal',fn:d=>{const m=mealSum(d);return m.kcal>0?m.kcal:null;},kind:'bar',dec:0,col:HCOL.A,target:g0&&g0.kcal?g0.kcal:null,tl:'aktuelles Ziel'}),[
-    hChart({dates:D,t:'Protein',u:' g',fn:d=>{const m=mealSum(d);return m.p>0?m.p:null;},kind:'bar',dec:0,col:HCOL.A,target:g0&&g0.protein?g0.protein:null,tl:'aktuelles Ziel'})]);
+    hChart({dates:D,t:'Körperfett',u:' %',fn:d=>{const e=bodyState().bf.find(x=>x.d===d);return e?e.v:null;},dec:1,col:'var(--purple)'})].concat(cp.map(([f,t])=>hChart({dates:D,t,u:' kg',fn:d=>bodyComp(d,f),dec:1,col:'var(--purple)'})),cp.length?[`<div class="xs mut" style="margin-top:8px;line-height:1.5">Die Waage schätzt diese Werte aus dem Stromwiderstand. Wasser und Essen verändern sie. Nur der Verlauf über Wochen zählt.</div>`]:[]));
+  h+=histSec('Ernährung',HCOL.A,hChart({dates:D,t:'Kalorien',u:' kcal',fn:d=>{const m=mealSum(d);return m.kcal>0?m.kcal:null;},full:foodDayFull,kind:'bar',dec:0,col:HCOL.A,target:g0&&g0.kcal?g0.kcal:null,tl:'aktuelles Ziel'}),[
+    hChart({dates:D,t:'Protein',u:' g',fn:d=>{const m=mealSum(d);return m.p>0?m.p:null;},full:foodDayFull,kind:'bar',dec:0,col:HCOL.A,target:g0&&g0.protein?g0.protein:null,tl:'aktuelles Ziel'})]);
   h+=`<div class="xs mut" style="margin:6px 4px 0;line-height:1.5">Tippen öffnet die Detailansicht. Lücken heißt: keine Messung.</div>`;
   return h;}
 
@@ -10250,7 +10304,7 @@ function mergeWithServer(srv){
    verliert gegen eine volle Nacht der aktuellen Version vom anderen Geraet.
    Dieselbe Regel gilt im Worker (POST /state). Vom Handy gesetzte
    Ausblendungen bleiben. Gemischte Tage werden danach neu abgeleitet. */
-const W_NIGHT_G=()=>W_NIGHT_F.concat(['_nightEp','_avN','_ftN','_skipN','skinTemp','spo2','spo2Min','spo2N']);
+const W_NIGHT_G=()=>W_NIGHT_F.concat(['_nightEp','_avN','_ftN','_skipN','skinTemp','spo2','spo2Min','spo2N','spo2Low']);
 const W_DAY_G=()=>W_DAY_F.concat(['_dayEp','_avD','_ftD','_skipD','trainLoad']);
 // Abdeckung alter Staende ohne Zaehler: Fensterlaenge bzw. gemessene Kalorien-/
 // Bewegungsabdeckung; fehlt beides, aber Strain/Zonen stehen da: 2400 Epochen
@@ -10560,7 +10614,7 @@ function _weekAgg(keys){const by={};
       krafttage:ks.filter(k=>_workSets(dayRO(k))>0).length,saetze:ks.reduce((a,k)=>a+_workSets(dayRO(k)),0),cardio_min:Math.round(ks.reduce((a,k)=>a+num(S.days[k].cardioMin),0))};});}
 const GOAL_DE={aggrcut:'aggressiv definieren',cut:'definieren',leancut:'leicht definieren',recomp:'halten / Recomp',maintain:'halten',leanbulk:'Lean Bulk (langsam aufbauen)',bulk:'aufbauen'};
 const TDEE_SRC_DE={whoop:'Band-Verbrauch (Wochenschnitt)',blend:'Formel + Aktivität aus Tracking',manual:'Formel (Aktivitätsfaktor)',adaptive:'adaptiv (Zufuhr + Gewichtstrend)'};
-const STATUS_DE={low:'niedrig',high:'hoch',ok:'ok',slow:'zu langsam',fast:'zu schnell',ontrack:'im Ziel'};
+const STATUS_DE={low:'niedrig',high:'hoch',ok:'ok',slow:'zu langsam',fast:'zu schnell',ontrack:'im Ziel',loss:'nimmt ab, obwohl das Ziel Aufbau oder Halten ist',gain:'nimmt zu, obwohl das Ziel Abnehmen oder Halten ist'};
 /* Sendet den vollen Datensatz; bei sehr langer Historie wird nur die Detailtiefe aelterer Tage
    reduziert (Kennzahlen bleiben), damit die Anfrage nicht zu gross wird. */
 function coachSnapshotSafe(){
@@ -10597,7 +10651,7 @@ function coachSnapshot(){
       kraft_score:trainingDayScore(ds),              // nur die Krafteinheit
       teilwerte:(typeof subScores==='function'?(()=>{const sc=subScores(ds);if(!sc)return null;const a=dayActive(ds),o={};   // inaktive Teilwerte null wie heute
         Object.keys(sc).forEach(k=>{o[k]=k in a&&!a[k]?null:sc[k];});return o;})():null),
-      kcal:RI(agg.k),protein:RI(agg.p),carbs:RI(agg.c),fett:RI(agg.f),
+      kcal:RI(agg.k),protein:RI(agg.p),carbs:RI(agg.c),fett:RI(agg.f),essen_vollstaendig:foodDayFull(ds)||undefined,
       mahlzeiten:ml.map(m=>({n:m.name,typ:m.type,g:m.grams||null,kcal:RI(m.kcal),p:R1(m.p),c:R1(m.c),f:R1(m.f),score:(typeof foodScore==='function'?foodScore(m.name,m).score:null)})),
       mikros:ds>=k14?(()=>{const mt=microTotal(ds),o={};MICROS.forEach(m=>{if(num(mt[m.k])>0)o[m.k]=R1(mt[m.k]);});return o;})():undefined,   // je Tag nur die letzten 14 Tage; Schnitte stehen in mikronaehrstoffe
       schlaf_manuell:x.sleep&&num(x.sleep.hours)>0?x.sleep:null,recovery_manuell:x.recovery&&(x.recovery.hrv||x.recovery.doms||x.recovery.stress||x.recovery.hydration)?x.recovery:null,
@@ -10646,7 +10700,7 @@ function coachSnapshot(){
     datum:curDate,wochentag:_wd(curDate),
     meta:{
       einheiten:'Gewicht kg, Schlaf h, bedHour/wakeHour = Uhrzeit als Dezimalstunde, Stress 0-3, Strain 0-21, HRV ms',
-      hinweis:'historie_alle_tage = letzte 60 Tage im Detail. wochen_aelter = alles davor als Wochenmittel.'},
+      hinweis:'historie_alle_tage = letzte 60 Tage im Detail. wochen_aelter = alles davor als Wochenmittel. Fehlt ein Feld, gibt es dafür keinen Wert. Essen ist nur an Tagen mit essen_vollstaendig ganz eingetragen: Aus anderen Tagen keinen Durchschnitt und kein Defizit ableiten.'},
     getrackte_tage_gesamt:allKeys.length,
     erster_eintrag:allKeys[0]||null,
     /* --- Stammdaten --- */
@@ -10698,7 +10752,8 @@ function coachSnapshot(){
         cardio_min:sum('cardio_min'),schritte_schnitt:avg('schritte'),kcal_schnitt:avg('kcal'),protein_schnitt:avg('protein'),schlaf_h_schnitt:(function(){const v=rows.map(r=>num(r.schlaf_h)).filter(x=>x>0);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:null;})()});}
       return out;})(),
     /* --- Vollstaendige Verlaeufe --- */
-    historie_alle_tage:hist,
+    historie_alle_tage:_coachTrim(hist),
+    ..._coachExtra(),
     wochen_aelter:wochenAelter,
     mikronaehrstoffe:mikro,
     mikro_luecken_14t:mikro.filter(r=>r.status_14t==='zu niedrig').map(r=>r.naehrstoff),
@@ -10707,7 +10762,7 @@ function coachSnapshot(){
     peptide:full(S.peptides),
     medikamente:full(S.meds),
     haar_protokoll:full(S.hair),
-    blutwerte:(S.bloods||[]).map(b=>{let st=null;try{const r=matchRef(b.name);st=r?refStatus(r,bloodNorm(r,num(b.val),b.unit)):null;}catch(e){}return {name:b.name,wert:b.val,einheit:b.unit||null,datum:b.date||null,referenz:b.ref||null,status:st?STATUS_DE[st]||st:null};}),
+    blutwerte:(S.bloods||[]).map(b=>{let st=null;try{const r=matchRef(b.name);st=r?refStatus(r,bloodNormB(r,b)):null;}catch(e){}return {name:b.name,wert:b.val,einheit:b.unit||null,datum:b.date||null,referenz:b.ref||null,status:(()=>{const r=matchRef(b.name);return r&&!b.ok&&bloodOdd(r,bloodNorm(r,num(b.val),b.unit))?'nicht plausibel, nicht bewerten':st?STATUS_DE[st]||st:null;})()};}),
     blutdruck:(S.bp||[]).slice(-30),
     stack:(typeof stackSnapshot==='function'?stackSnapshot():null),
     // Quelle der Wahrheit fuer Blutwerte, Blutdruck und Substanzen (immer mitgeben)
@@ -10745,16 +10800,16 @@ function coachSnapshot(){
     zone2_cardio_woche_min:cardioWeek(),
     /* --- Die Logik der App, damit Atlas konsistent zu den Anzeigen argumentiert --- */
     app_logik:{
-      UEBERSICHT:"Alle Scores gehen von 0-100 (Ausnahme: Essens-Score 1-5). Es gibt EINEN Gesamtscore (atlas_tagesscore) und sieben Teilscores, die in ihn einfliessen. Der Trainings-Score ist einer dieser Teilscores und wird separat als Ring auf der Trainingsseite gezeigt.",
-      atlas_tagesscore:"Gewichteter Mittelwert der aktiven Teilscores. GEWICHTE: Schlaf 25%, Recovery 20%, Training 18%, Ernaehrung 17%, Basics 12%, Supplements 4%, Peptide/Medikamente 4%. Ein Teilscore zaehlt nur, wenn an dem Tag Daten dazu existieren (sonst aus der Gewichtung herausgerechnet, nicht als 0). Zusaetzlich EINMALIG ein Verhaltens-Malus fuer Alkohol/Nikotin am Tag des Konsums (max. 12 Punkte). Wird immer live gerechnet.",
-      teilscore_schlaf:"Gewicht 25%. 70% Schlafdauer gegen den persoenlichen Schlafbedarf, dazu Effizienz (12%) und Konsistenz (10%). Schlafbedarf nach WHOOP-Logik: Grundbedarf + 2,85 min je Strain-Punkt des Vortags + Schlafschuld - Nickerchen. Schlafphasen zaehlen NICHT (am Handgelenk nur geschaetzt). Mehr als 2 h ueber Bedarf gibt Abzug.",
+      UEBERSICHT:"Alle Scores gehen von 0-100 (Ausnahme: Essens-Score 1-5). Es gibt EINEN Gesamtscore (atlas_tagesscore) und sechs Teilscores, die in ihn einfliessen. Der Trainings-Score ist einer dieser Teilscores und wird separat als Ring auf der Trainingsseite gezeigt.",
+      atlas_tagesscore:"Gewichteter Mittelwert der aktiven Teilscores. GEWICHTE: Schlaf 25%, Recovery 20%, Training 18%, Ernaehrung 17%, Basics 12%, Supplements 4%, die Summe der aktiven Gewichte wird auf 100 % hochgerechnet. Schlaf, Recovery, Training und Ernaehrung zaehlen nur mit Daten. ACHTUNG: Supplements zaehlen immer, sobald der Nutzer Supplements angelegt hat. Nichts abgehakt = 0 Punkte. Basics zaehlen ab einem Haken ODER Cardio in dieser Woche; nicht Abgehaktes zaehlt als nicht erfuellt. Nicht Eingetragenes senkt den Score also. Peptide und Medikamente zaehlen nicht. Zusaetzlich EINMALIG ein Verhaltens-Malus fuer Alkohol/Nikotin am Tag des Konsums (max. 12 Punkte). Wird immer live gerechnet.",
+      teilscore_schlaf:"Gewicht 25%. Mit Band oder WHOOP ist der Schlaf-Score genau die Schlafleistung (sleepPerf): Kurve aus geschlafener Zeit geteilt durch Schlafbedarf, dazu ein kleiner Zuschlag oder Abzug fuer Konsistenz (0,24 Punkte je Prozentpunkt ueber oder unter 80 %). HRV, Ruhepuls, Effizienz und Schlafphasen fliessen NICHT ein. Nur ohne Band: 70 Teile Dauer gegen Bedarf, 12 Teile Effizienz, 10 Teile Konsistenz. Schlafbedarf: Grundbedarf + 2,85 min je Strain-Punkt des Vortags + Schlafschuld - Nickerchen.",
       teilscore_ernaehrung:"Gewicht 17 %. Zielwert-Score: 100 = Kalorien, Protein, Carbs und Fett je ±5 % am Tagesziel und Food-Score-Schnitt mindestens 3,8, ohne Abzüge. Punkte: Kalorien 40, Protein 20, Carbs 15, Fett 10, Cleanheit 15. Unter dem Ziel zählt der erreichte Anteil, also steigt der Score mit jeder Mahlzeit. Über dem Ziel sinkt er. Abzüge für Samenöl, Süßstoffe, Lektine. Supplements und Stimulanzien sind eigene Bereiche. Genaue Zahlen: score_explain.",
       kalorienziel:"Tagesziel = TDEE + Ziel-Aufschlag + Tempo-Korrektur. TDEE: Band-Verbrauch der Woche oder Formel, schrittweise ersetzt durch adaptives TDEE (Durchschnitt der Zufuhr minus Gewichtsaenderung x 7700 kcal/kg, 21 Tage). Nur vollstaendig geloggte Tage zaehlen (unter 70% des typischen Tages = Logging-Luecke). Tempo-Regler: alle 10 Tage prueft die App den 14-Tage-Gewichtstrend gegen die Zielspanne (% Koerpergewicht pro Woche). Ausserhalb der Spanne: max. 150 kcal pro Schritt Richtung Spannen-Mitte, gesamt max. +-500. Unter 5 Wiegungen in 14 Tagen: Pruefung am naechsten Tag erneut. Fehlende Tage setzen den Zaehler nicht zurueck. Zielwechsel setzt den Regler zurueck. TDEE fuer heute ist geglaettet (25% pro Tag). Werte: kalorienziel.",
       teilscore_training:"Gewicht 18%. Krafttag: 40% Progression (35 + Steigerung x 65, 72 ohne Vergleich), 25% Intensitaet (RIR, mit Band 30% gemessene Belastung), 20% Volumen vs. Median der letzten 6 Trainingstage, 15% Arbeitssaetze vs. Ziel je Trainingstag; lockeres Cardio bis +5, viel Zone 4-5 bis -8, langes Cardio am Beintag -4. Reiner Cardio-Tag: 60 + 40 x Zone-1-2-Minuten/40, max 85. Rest-Day (kein Kraft, kein Cardio): KEIN Trainings-Score. Der Bereich ist aus und zaehlt nicht in den Atlas Overall. Ein Rest-Day senkt also nichts.",
       teilscore_recovery:"Gewicht 20%. Die gemessene Erholung der letzten Nacht (Band/WHOOP): HRV gegen 30-Tage-Basislinie, Ruhepuls, Schlafleistung — an 309 WHOOP-Tagen des Nutzers geeicht. Ohne HRV keine Erholung. Ohne Band: eigene Einschaetzung (HRV-Gefuehl, Muskelkater, Stress, Hydration), nur eingetragene Angaben. Alkohol wirkt NICHT direkt auf diesen Wert (er steckt am Folgetag in HRV/Ruhepuls).",
       teilscore_basics:"Gewicht 12%. Gewichtete Erfuellung der abgehakten Grundlagen (Schlafrhythmus 10, Morgenlicht 9, Cardio 9, ...). Cardio: Minuten der letzten 7 Tage gegen 175 min. Konstante Schlafzeiten und kein spaetes Essen werden aus Banddaten automatisch abgehakt.",
       teilscore_supplements:"Gewicht 4 %. Alle aktiven Supplements sind der Tagesbedarf. Alle genommen = 100, eins fehlt = 90, zwei fehlen = 80, mehr fehlen = Anteil genommen (max 70). Kreatin ist Pflicht: fehlt es, höchstens 50.",
-      teilscore_peptide_meds:"Gewicht 4%. Adhaerenz zum eingestellten Protokoll und Blutdruck-Optimalitaet, falls erfasst.",
+      messgroessen:"Schlafphasen sind am Handgelenk geschaetzt, nur der Verlauf zaehlt. HRV nur innerhalb EINES Geraets vergleichen (geraete): Band 4.0, 5.0/MG und WHOOP-Export haben andere Skalen. Ein Sprung beim Geraetewechsel ist keine Veraenderung des Koerpers. hrv_trend vergleicht nur gleiche Geraete und nennt keine Ursache. ekg und herzrhythmus_naechte: Screen, keine Diagnose; 'Nicht auswertbar' ist weder normal noch auffaellig. spo2Min ist EIN tiefstes Messfenster und haengt stark vom Bandsitz ab. Messfehler nur nennen, wenn sie in den Daten stehen. erholung_zusammenhaenge: Erholung am Morgen danach, mit gegen ohne, kein Beweis fuer eine Ursache.",
       pace_of_aging:"Schaetzung nach dem Aufbau von WHOOP Age, kein Befund. Bio-Alter = Alter + Jahre aus 8 Werten (6 Monate): Schlafdauer, Schlaf-Konsistenz, Zone 1-3, Zone 4-5, Krafttraining, Schritte, VO2max, Ruhepuls. Jahre = 11,6 x ln(Sterblichkeits-HR aus Studien), Wert am Ziel = 0. Pace = 1 + 2 x (Jahre 30 Tage - Jahre 6 Monate), -1x bis 3x. Stand jeden Sonntag, ab 21 Erholungen in 31 Tagen. Magermasse fehlt noch.",
       essens_score_1_5:"Bewertung EINZELNER Lebensmittel, 1 = schlecht bis 5 = optimal. Grundwert nach Gruppe: fetter Fisch, Eier, Gemüse, Beeren, Granatapfel = 5; unverarbeitetes Fleisch, Milchprodukte, Butter, Olivenöl, ganzes Obst, Nüsse = 4; Vollkorn, Hülsenfrüchte, weißer Reis, raffinierte Kohlenhydrate, Honig, Marmelade = 3; Süßigkeiten, Softdrinks, Wurst, Soja = 2; Frittiertes, Margarine, Chips = 1. Gescannte oder fotografierte Produkte: Verarbeitungsgrad NOVA plus Zutatenliste. ABZÜGE ADDIEREN SICH (zusammen max −4): Samenöl −3 (Raps, Sonnenblume, Soja, Palm, Frittierfett; Restaurant, Döner, Burger, Pommes gelten als Samenöl, außer Butter oder Olivenöl ist genannt); künstliche Süßstoffe −2 (Sucralose, Aspartam, Acesulfam, Zero-Getränke), Stevia −1; Lektine und Phytinsäure −2 (Hülsenfrüchte, Soja, Vollkorn, Hafer, Erdnüsse; fermentiert oder gekeimt −1; allein nie unter 2); Nüsse und Samen −1; Alkohol −2; Gluten −1 (Sauerteig ausgenommen); Zucker −1 nur ab 15 g pro 100 g; Emulgatoren, Zusatzstoffe, Aromen −1; Oxalate −1. KEIN Vollkorn-Bonus. BONUS max +1: fermentiert (Joghurt, Skyr, Kefir, Sauerkraut), Innereien, Weidefleisch, Knochenbrühe. Fertiggerichte ohne Scan max 3. Die Ernährungsphilosophie wirkt mit ±1 bis 2. Der Ernährungs-Score des Tages zieht zusätzlich direkt ab: Samenöl −6 je Mahlzeit (max −18), Süßstoff −3 (max −9), Lektine −3 (max −9).",
       cardio_und_zone2:"Cardio wirkt im Trainings-Score (Hypertrophie zuerst, siehe teilscore_training) und im Basics-Score (Minuten der letzten 7 Tage). Zaehlt: getrackte Einheiten, von Hand eingetragene Minuten und vom Band erkannte Laeufe (ab 10 min) bzw. Rad/Rudern o.ae. ab 20 min. Zuegiges Gehen zaehlt nicht.",
@@ -10764,7 +10819,7 @@ function coachSnapshot(){
       vo2max:"Aus Laeufen (Puls/Tempo, ACSM mit Hoehenmetern), sonst Schaetzung aus Ruhepuls, Alter, BMI und Aktivitaet. Die Quelle steht dabei.",
       cardio_analyse:"GPS-Einheiten: Strecke aus geglaetteten GPS-Punkten (Spruenge und Stillstand zaehlen nicht), Pace und Splits in Bewegungszeit (Auto-Pause zaehlt nicht). Puls kommt live vom Band oder spaeter aus dem Band-Verlauf. Zonen nach Karvonen (puls_bezug). belastung je Einheit = Minuten x Zone (1-5); belastung_banister = Banister-TRIMP mit eigenem Ruhe-/Maximalpuls und Faktor nach Geschlecht. last_7_zu_28 = Belastung der letzten 7 Tage geteilt durch den Wochenschnitt der letzten 28 Tage, ohne heute; gut 0,8-1,3, ueber 1,5 Sprung. entkopplung_prozent: Puls-Drift bei gleichem Tempo, 2. gegen 1. Haelfte, ab 20 min; unter 5 % = Grundlage traegt die Dauer. effizienz = m/min je Herzschlag; steigt sie bei Laeufen, wird der Nutzer fitter (aerobe_form_laufen.aenderung_prozent, 28 Tage gegen 28 davor). tempo_zone2 = Tempo in der Mitte von Zone 2 aus der Effizienz. Anpassung: rund 80 % der Cardio-Minuten in Zone 1-2; Zone 4-5 nur bei guter Erholung; Wochenvolumen um hoechstens ~10 % steigern; Hypertrophie-Ziel: hartes/langes Cardio nicht am Beintag. Fragen wie 'Wie war mein Lauf?' mit cardio_heute bzw. cardio_analyse.letzte_einheit (auswertung, splits, bestzeiten) beantworten; 'Werde ich schneller?' mit aerobe_form_laufen, bestzeiten und wochen_8.",
       score_explain:"Fuer heute und gestern: jeder Score mit Teilen, Gewichten, Ist/Soll und groesster_abzug. Erklaere Scores nur damit.",
-      score_arten:"WICHTIG - nicht verwechseln: atlas_tagesscore = Gesamtscore des Tages (Startseite). trainings_score = Ring auf der Trainingsseite (Krafteinheit plus Cardio-Zu-/Abschlag, reiner Cardio-Tag mit Cardio-Wertung). kraft_score = nur die Krafteinheit ohne Cardio. Fragt der Nutzer nach dem Trainings-Score, IMMER trainings_score bzw. trainings_score_schnitt verwenden. Beide liegen je Tag in historie_alle_tage und score_verlauf_30t, dazu teilwerte mit allen sieben Einzelwerten. Rest-Days haben trainings_score null."
+      score_arten:"WICHTIG - nicht verwechseln: atlas_tagesscore = Gesamtscore des Tages (Startseite). trainings_score = Ring auf der Trainingsseite (Krafteinheit plus Cardio-Zu-/Abschlag, reiner Cardio-Tag mit Cardio-Wertung). kraft_score = nur die Krafteinheit ohne Cardio. Fragt der Nutzer nach dem Trainings-Score, IMMER trainings_score bzw. trainings_score_schnitt verwenden. Beide liegen je Tag in historie_alle_tage und score_verlauf_30t, dazu teilwerte mit allen Einzelwerten. Rest-Days haben trainings_score null."
     }
   };
 }
@@ -10803,7 +10858,7 @@ function vCoach(){
 function recoReasoning(){
   const mi=microTotal(curDate);
   const gaps=MICROS.filter(m=>num(mi[m.k])>0&&num(mi[m.k])<m.dri*0.6).map(m=>m.n);
-  const flagged=S.bloods.filter(b=>{const r=matchRef(b.name),st=r?refStatus(r,bloodNorm(r,num(b.val),b.unit)):null;return st&&st!=="ok"}).map(b=>b.name);
+  const flagged=S.bloods.filter(b=>{const r=matchRef(b.name),st=r?refStatus(r,bloodNormB(r,b)):null;return st&&st!=="ok"}).map(b=>b.name);
   const methyl=Object.keys(S.methylation||{}).filter(k=>S.methylation[k]&&S.methylation[k]!=="norm").map(k=>{const m=METHYL.find(x=>x.k===k);return (m?m.n:k)+" "+S.methylation[k]});
   const parts=[];
   if(gaps.length)parts.push(`Deine <b>Ernährung</b> liegt über die letzten Tage zu niedrig bei: <b>${gaps.join(", ")}</b>.`);
@@ -10998,6 +11053,19 @@ function _offlineAnswer(q){let t=null;try{t=localCoachAnswer(q);}catch(e){}
 // Gescheiterte Antworten (Offline/Fehler/Limits) gehen nicht als Verlauf ans Modell
 const _FAIL_RE=/^(Offline-Antwort:|Fehler|Zu viele Fragen|Der KI-Dienst|Im Worker fehlt|Dein Gratis-Kontingent|Netzwerkfehler|Coach nicht erreichbar)/;
 /* Snapshot immer fuer den ECHTEN Tag; ein Fehler darin darf nie zur Offline-Vorlage fuehren */
+/* 19.12.: Was dem Coach fehlte: EKG, Rhythmus, Messguete, Geraete, Sauna, Zusammenhaenge, Mehrtages-Trend, Koerper */
+function _coachExtra(){const K=n=>{const o=[];for(let i=0;i<n;i++){const d=dayDate(curDate);d.setDate(d.getDate()-i);o.push(todayStr(d));}return o;},W=k=>(S.days[k]||{}).whoop||{},T=f=>{try{return f();}catch(e){return null;}};
+  return {
+    ekg:T(()=>ecgAll(45).filter(x=>x.r.an).slice(0,10).map(x=>({datum:x.k,ergebnis:x.ok?ecgCls(x.r.an)[0]:'nicht gewertet (Qualität)',puls:x.ok&&!x.r.an.dbl?x.r.an.hr||null:null}))),
+    herzrhythmus_naechte:T(()=>K(14).filter(k=>W(k).rhy&&W(k).rhy.lvl).map(k=>k+': '+(RHY_LVL[W(k).rhy.lvl]||[W(k).rhy.lvl])[0])),
+    messguete_naechte:T(()=>K(14).map(k=>{const q=nightQual(W(k));return q?k+': '+q.name:null;}).filter(Boolean)),
+    geraete:T(()=>{const o=[];Object.keys(S.days).sort().forEach(k=>{const w=W(k);if(!(num(w.hrvMs)>0))return;const g=(w._src==='whoop'?'WHOOP-Export ':'Band ')+(num(w._gen)===5?'5.0/MG':'4.0'),l=o[o.length-1];if(l&&l.geraet===g)l.bis=k;else o.push({geraet:g,ab:k,bis:k});});return o.slice(-6);}),
+    hrv_trend:T(()=>{const s=vitShift();return s?{seit:s.k0,naechte:s.n,hrv_ms:s.hrv,hrv_davor_ms:s.hrvRef,ruhepuls:s.rhr,ruhepuls_davor:s.rhrRef,zeitgleich:vitShiftFacts(s)}:'kein anhaltender Abfall';}),
+    erholung_zusammenhaenge:T(()=>whoopJournalEffects().filter(x=>Math.abs(x.t)>=2).slice(0,6).map(x=>({verhalten:x.lab,erholung_punkte:x.d,hrv_ms:x.dh,ruhepuls_bpm:x.dr,tage_mit:x.ny,tage_ohne:x.nn,sicherheit:Math.abs(x.t)>=2.5?'deutlich':'unsicher'}))),
+    sauna_bestaetigt:T(()=>K(60).flatMap(k=>(W(k).heat||[]).filter(h=>((S.days[k]||{}).heatAns||{})[h.s]===1).map(h=>k+': '+h.min+' min, Spitze '+h.peak+' bpm'))),
+    koerper_zusammensetzung_kg:T(()=>{const d=bodyState().wt.map(x=>x.d).filter(x=>bodyComp(x,'lean')!=null).slice(-12);return d.map(x=>({datum:x,mager:bodyComp(x,'lean'),fett:bodyComp(x,'fat'),muskel:bodyComp(x,'mus')||undefined,wasser:bodyComp(x,'h2o')||undefined,knochen:bodyComp(x,'bone')||undefined}));})};}
+// Leere Felder in der Tages-Historie weglassen (Platz): fehlt ein Feld, gibt es dafuer keinen Wert
+function _coachTrim(h){h.forEach(x=>Object.keys(x).forEach(k=>{const v=x[k];if(k==='trainings_score'||k==='tagesform_0_100')return;if(v==null||(Array.isArray(v)&&!v.length))delete x[k];}));return h;}
 function coachSnapshotFor(q){const shown=curDate,today=todayStr();let sn;
   curDate=today;
   try{sn=coachSnapshotSafe(q);}
@@ -11199,7 +11267,7 @@ function whoopCsvApply(files){
   {const byD={};const put=(k,m)=>{if(k&&m&&m<=225)byD[k]=Math.max(byD[k]||0,m);};
    cyc.forEach((c,i)=>put(keys[i],_wn(c['Max HR (bpm)'])));wko.forEach(x=>put(String(x['Workout start time']||'').slice(0,10),_wn(x['Max HR (bpm)'])));
    const mx=Object.values(byD).sort((a,b)=>b-a);if(mx.length>=2)hrMax=mx[1];}
-  // Journal: Antworten am Tag des Zyklus (Verhalten dieses Tages -> Erholung am Folgetag)
+  // Journal: Antworten am Tag des Zyklus (das Verhalten steckt schon in der Erholung dieses Tages, siehe whoopJournalEffects)
   jrn.forEach(j=>{const k=cycKey[j['Cycle start time']];if(!k||!j['Question text'])return;
     const dd=day(k);dd.whoopJ=dd.whoopJ||{};dd.whoopJ[j['Question text']]=String(j['Answered yes']).toLowerCase()==='true';});
   // Referenz: Startwerte der Basislinien aus den letzten 30 Tagen, typische
@@ -11242,25 +11310,38 @@ window.whoopCsvImport=async(inp)=>{
 // Maxpuls: hoechster je gemessener Wert, vom Band ODER aus dem WHOOP-Export
 function wHrMaxObs(){return Math.max(num(wbleCfg().hrMaxObs)||0,num((S.whoopRef||{}).hrMax)||0);}
 
-/* Was deine Erholung beeinflusst: Erholung am FOLGETAG mit gegen ohne —
-   aus WHOOP-Journal und Atlas-Basics. Nur mit mind. 6 Tagen je Seite; als
+/* Was mit deiner Erholung zusammenhaengt: mit gegen ohne, aus WHOOP-Journal und Atlas-Basics.
+   WHOOP legt eine Antwort auf den Zyklus, dessen Nacht sie schon beeinflusst hat: Erholung vom SELBEN Tag
+   (19.12. geprueft: Alkohol selber Tag Ruhepuls +7, HRV -13, Tag danach nichts). Atlas-Basics: FOLGETAG. Nur mit mind. 6 Tagen je Seite; als
    Zusammenhang formuliert, nicht als Ursache. */
 function whoopJournalEffects(){
   const keys=Object.keys(S.days).sort(),items={};
   const bL={light:'Morgenlicht',caffeine:'Koffein-Timing',breath:'Breathwork',cold:'Kälte',heat:'Sauna',sunset:'Abendlicht dimmen',nobed:'Bildschirm abends runter',hydrate:'Hydration',sleepreg:'Konstante Schlafzeiten',cool:'Kühler Raum',dark:'Dunkelheit',nofood:'Kein spätes Essen'};
   const JL={'Hydrated sufficiently?':'Genug getrunken','Took a hot shower before bed?':'Warme Dusche vor dem Schlaf','Avoided processed foods?':'Kein verarbeitetes Essen','Took electrolyte supplements?':'Elektrolyte','Used a sauna?':'Sauna','Ate food close to bedtime?':'Spät gegessen','Have any alcoholic drinks?':'Alkohol','Consumed caffeine?':'Koffein','Consumed nicotine?':'Nikotin','Dimmed your lights after sunset?':'Licht abends gedimmt','Saw direct sunlight upon waking up?':'Morgenlicht','Took a magnesium supplement?':'Magnesium','Took creatine?':'Kreatin','Practiced breathwork?':'Breathwork','Consumed meat?':'Fleisch','Spend time outdoors?':'Zeit draußen','Meditated?':'Meditation','Took a zinc supplement?':'Zink','Engaged in sexual activity?':'Sex','Took prescription pain medication?':'Schmerzmittel','Used a steam room?':'Dampfbad','Used tobacco in any form?':'Tabak'};
   keys.forEach(k=>{const dd=S.days[k];const nx=new Date(dayDate(k));nx.setDate(nx.getDate()+1);
-    const nd=S.days[todayStr(nx)];const rec=nd&&nd.whoop?num(nd.whoop.recoveryScore):0;if(!(rec>0))return;
-    const add=(lab,yes)=>{const it=items[lab]=items[lab]||{y:[],n:[]};(yes?it.y:it.n).push(rec);};
+    const w=(dd.whoopJ?dd:S.days[todayStr(nx)]||{}).whoop,rec=w?num(w.recoveryScore):0;if(!(rec>0))return;
+    const add=(lab,yes)=>{const it=items[lab]=items[lab]||{y:[],n:[],h:[[],[]],r:[[],[]]};(yes?it.y:it.n).push(rec);if(num(w.hrvMs)>0)it.h[yes?0:1].push(num(w.hrvMs));if(num(w.rhr)>0)it.r[yes?0:1].push(num(w.rhr));};
     if(dd.whoopJ)Object.keys(dd.whoopJ).forEach(q=>add(JL[q]||q,dd.whoopJ[q]));
     if(!dd.whoopJ&&dd.protocol&&Object.keys(dd.protocol).length)Object.keys(bL).forEach(id=>add(bL[id],!!dd.protocol[id]));});
   const out=[];
-  Object.keys(items).forEach(lab=>{const {y,n}=items[lab];if(y.length<6||n.length<6)return;
+  Object.keys(items).forEach(lab=>{const {y,n,h,r}=items[lab];if(y.length<6||n.length<6)return;const dm=p=>p[0].length>5&&p[1].length>5?Math.round((m(p[0])-m(p[1]))*10)/10:null;
     const m=a=>a.reduce((s,x)=>s+x,0)/a.length,v=a=>{const mm=m(a);return a.reduce((s,x)=>s+(x-mm)*(x-mm),0)/Math.max(1,a.length-1);};
     const d=m(y)-m(n),se=Math.sqrt(v(y)/y.length+v(n)/n.length)||1;
-    out.push({lab,d:Math.round(d*10)/10,t:d/se,ny:y.length,nn:n.length});});
+    out.push({lab,d:Math.round(d*10)/10,t:d/se,ny:y.length,nn:n.length,dh:dm(h),dr:dm(r)});});
   return out.sort((a,b)=>Math.abs(b.t)-Math.abs(a.t));
 }
+function effectRows(){const ef=whoopJournalEffects().filter(x=>Math.abs(x.t)>=2).slice(0,5);if(!ef.length)return '';
+  return ef.map(x=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><div class="between"><span class="sm">${escapeHtml(x.lab)}</span><b style="color:${x.d>0?'var(--green)':'var(--amber)'}">${x.d>0?'+':'−'}${Math.round(Math.abs(x.d))} Punkte</b></div>
+    <div class="xs mut" style="margin-top:2px;line-height:1.5">${x.dh!=null?'HRV '+(x.dh>0?'+':'−')+Math.round(Math.abs(x.dh))+' ms · ':''}${x.dr!=null?'Ruhepuls '+(x.dr>0?'+':'−')+Math.round(Math.abs(x.dr))+' bpm · ':''}${x.ny} gegen ${x.nn} Tage · ${Math.abs(x.t)>=2.5?'deutlich':'möglich, noch unsicher'}</div></div>`).join('')
+    +`<div class="xs mut" style="margin-top:8px;line-height:1.5">Deine Erholung am Morgen danach, mit gegen ohne. Quelle: WHOOP-Journal und deine Basics. Das ist ein Zusammenhang, kein Beweis. Oft steckt etwas anderes dahinter.</div>`;}
+// Dashboard: eingeklappt, Zustand je Geraet
+function effectsCard(){const r=memo('effRows',effectRows);if(!r)return '';let o=false;try{o=localStorage.getItem('atlas_eff')==='1';}catch(e){}
+  return `<details class="panel" ${o?'open':''} ontoggle="try{localStorage.setItem('atlas_eff',this.open?'1':'0')}catch(e){}"><summary style="display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:28px"><span class="sec-t" style="font-size:15px">Deine Erholung</span><span class="xs mut" style="margin-left:auto">Was damit zusammenhängt ⌄</span></summary><div style="margin-top:10px">${r}</div></details>`;}
+// Workouts aus dem WHOOP-Export (vor Atlas): bisher gespeichert, aber unsichtbar
+const WWK_DE={Weightlifting:'Krafttraining',Running:'Laufen',Walking:'Gehen',Cycling:'Radfahren',Swimming:'Schwimmen',Sauna:'Sauna',Activity:'Aktivität',Hiking:'Wandern',Functional:'Functional Fitness','Functional Fitness':'Functional Fitness',Skiing:'Ski',Snowboarding:'Snowboard',Elliptical:'Crosstrainer',Stairmaster:'Stairmaster',Yoga:'Yoga',Soccer:'Fußball',Basketball:'Basketball',Tennis:'Tennis',Boxing:'Boxen',Dance:'Tanzen',Spin:'Spinning','Strength Trainer':'Krafttraining',Commuting:'Arbeitsweg',Volleyball:'Volleyball','High Stress Work':'Stressige Arbeit'};
+function oldWorkoutsHtml(){const L=[];Object.keys(S.days).sort().reverse().forEach(k=>{(((S.days[k]||{}).whoop||{}).wWorkouts||[]).forEach(x=>L.push([k,x]));});if(!L.length)return '';
+  const row=([k,x])=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><div class="between"><span class="sm">${escapeHtml(WWK_DE[x.act]||x.act||'Workout')}</span><span class="xs mut">${dayDate(k).toLocaleDateString('de-DE',{day:'numeric',month:'short',year:'2-digit'})}</span></div><div class="xs mut" style="margin-top:2px">${[x.min?Math.round(x.min)+' min':'',x.strain!=null?'Strain '+fmtDe(x.strain):'',x.avg?'Ø '+Math.round(x.avg)+' bpm':'',x.max?'max. '+Math.round(x.max)+' bpm':''].filter(Boolean).join(' · ')}</div></div>`;
+  return `<details class="panel" style="margin-top:12px"><summary class="sm" style="cursor:pointer;font-weight:600">Frühere WHOOP-Workouts (${L.length})</summary><div style="margin-top:8px">${L.slice(0,40).map(row).join('')}${L.length>40?`<details><summary class="sm" style="cursor:pointer;padding:10px 0">Alle älteren (${L.length-40})</summary>${L.slice(40).map(row).join('')}</details>`:''}</div></details>`;}
 function whoopHistPanel(){
   const r=S.whoopRef;
   let h=`<div class="panel"><div class="lab" style="margin-bottom:8px">WHOOP-Verlauf</div>`;
@@ -11268,10 +11349,7 @@ function whoopHistPanel(){
     h+=`<div class="xs mut" style="line-height:1.6">${r.days} Tage importiert (${fd(r.from)} – ${fd(r.to)})${r.gen5From?` · bis ${fd(r.gen5From)} WHOOP 4.0, danach 5.0`:''}<br>
       Maxpuls <b style="color:var(--mut2)">${r.hrMax||'–'}</b> · Grundschlafbedarf <b style="color:var(--mut2)">${r.needBase?fmtH(r.needBase/60):'–'}</b>${r.base&&r.base.rhr?` · damals Ruhepuls ${r.base.rhr.med}, HRV ${r.base.hrvMs?r.base.hrvMs.med:'–'} ms`:''}<br>
       Die alten Werte sind nur Startwerte: Nach 4 Bandnächten zählen deine neuen Messungen.</div>`;
-    const ef=whoopJournalEffects().filter(x=>Math.abs(x.t)>=2.5).slice(0,6);   // streng: ~30 Vergleiche, sonst Zufallstreffer
-    if(ef.length){h+=`<div class="lab" style="margin:12px 0 6px">Was mit deiner Erholung zusammenhängt</div>`;
-      ef.forEach(x=>{h+=`<div class="row" style="justify-content:space-between;font-size:13px;padding:4px 0;border-top:1px solid var(--line)"><span>${escapeHtml(x.lab)}</span><span style="color:${x.d>0?'var(--blue,#6f8fd0)':'var(--mut2)'};font-weight:700">${x.d>0?'+':''}${x.d}</span></div>`;});
-      h+=`<div class="xs mut" style="margin-top:6px;line-height:1.5">Erholung am Folgetag, mit gegen ohne (mind. 6 Tage je Seite). Das ist ein Zusammenhang, kein Beweis. Oft steckt etwas anderes dahinter.</div>`;}
+    const ef=effectRows();if(ef)h+=`<div class="lab" style="margin:12px 0 6px">Was mit deiner Erholung zusammenhängt</div>`+ef;
   }else h+=`<div class="xs mut" style="line-height:1.55;margin-bottom:8px">WHOOP-App → Mehr → App-Einstellungen → Datenexport. Lade die ZIP aus der Mail hier hoch. Dein Verlauf, Maxpuls und Schlafbedarf eichen die Rechnungen. Einmal reicht, Atlas speichert es im Konto.</div>`;
   h+=`<label class="sec" style="display:block;text-align:center;margin-top:10px;cursor:pointer;padding:10px;border-radius:12px">${r?'Neuen Export hochladen':'WHOOP-Export hochladen'}<input type="file" accept=".zip,.csv" multiple style="display:none" onchange="whoopCsvImport(this)"></label></div>`;
   return h;
@@ -11304,6 +11382,13 @@ function withingsCfg(){S.withingsCfg=S.withingsCfg||{clientId:"",redirectUri:"",
 function _bodyPush(arr,d,v){const ex=arr.find(x=>x.d===d);if(ex)ex.v=v;else arr.push({d,v});arr.sort((a,z)=>a.d<z.d?-1:1);}
 // akzeptiert einfaches Format {measures:[{date,weight,fat}]} ODER Withings-Rohdaten {body:{measuregrps:[…]}}
 // Je Tag zaehlt die FRUEHESTE Messung (Morgenwert, gleicher Zustand). Der neueste Tag geht ins Profil.
+/* Zusammensetzung von der Waage (19.12.): 5 fettfrei, 8 Fett, 76 Muskel, 77 Wasser, 88 Knochen, alle in kg (Withings-API). Bioimpedanz: nur
+   der Verlauf zaehlt. Morgenwert je Tag, gleiche Regel wie beim Gewicht. Liegt getrennt in body.comp, aendert nie Gewicht oder Koerperfett. */
+const WI_COMP={5:'lean',8:'fat',76:'mus',77:'h2o',88:'bone'};
+function applyWiComp(grps){const b=bodyState(),C=b.comp=b.comp||{},seen={};let n=0;(grps||[]).slice().sort((a,z)=>num(a.date)-num(z.date)).forEach(g=>{const o={};(g.measures||[]).forEach(m=>{const f=WI_COMP[m.type],v=m.value*Math.pow(10,m.unit||0);if(f&&v>0&&v<300)o[f]=Math.round(v*10)/10;});
+  if(!Object.keys(o).length||!num(g.date))return;const d=todayStr(new Date(g.date*1000));if(seen[d])return;seen[d]=1;if(JSON.stringify(C[d])!==JSON.stringify(o)){C[d]=o;n++;}});if(n)bumpVer();return n;}
+// Wert eines Tages; Mager- und Fettmasse notfalls aus Gewicht und Koerperfett desselben Tages
+function bodyComp(d,f){const b=bodyState(),c=(b.comp||{})[d];if(c&&num(c[f])>0)return c[f];if(f!=='lean'&&f!=='fat')return null;const w=b.wt.find(x=>x.d===d),q=b.bf.find(x=>x.d===d);if(!w||!q||!(num(q.v)>0))return null;return Math.round((f==='fat'?w.v*q.v/100:w.v*(1-q.v/100))*10)/10;}
 function applyWithings(d){let n=0;const b=bodyState(),rows=[];
   if(d&&Array.isArray(d.measures))d.measures.forEach(m=>rows.push({t:0,d:m.date,wt:num(m.weight)||null,bf:num(m.fat)||null}));
   const grps=(d&&d.body&&d.body.measuregrps)||(d&&d.measuregrps);
@@ -11312,7 +11397,7 @@ function applyWithings(d){let n=0;const b=bodyState(),rows=[];
   rows.forEach(r=>{if(!r.d)return;if(r.wt&&!seenW[r.d]){seenW[r.d]=1;_bodyPush(b.wt,r.d,r.wt);n++;}if(r.bf&&!seenF[r.d]){seenF[r.d]=1;_bodyPush(b.bf,r.d,r.bf);n++;}});
   const lw=b.wt[b.wt.length-1],lf=b.bf[b.bf.length-1];
   if(n&&lw)S.profile.weight=lw.v;if(n&&lf){S.profile.bodyFat=lf.v;S.profile.bodyFatSrc='meas';}
-  if(n)bumpVer();return n;}
+  if(grps)applyWiComp(grps);if(n)bumpVer();return n;}
 function _wiSt(){S.withingsSync=S.withingsSync||{connected:false,at:0,n:0};return S.withingsSync;}
 window.connectWithings=async()=>{if(!syncTok()){flash('Gerät erst verbinden (Cloud-Sync)');return;}
   try{const r=await fetch(DEFAULT_BACKEND+'/withings/start',{method:'POST',headers:syncHeaders()});const j=await r.json().catch(()=>({}));
@@ -11324,7 +11409,8 @@ window.syncWithings=async(quiet)=>{if(!syncTok())return;const st=_wiSt();
     const r=await fetch(DEFAULT_BACKEND+'/withings/data'+(since?'?since='+since:''),{headers:syncHeaders()});const d=await r.json().catch(()=>({}));
     if(d.connected===false){const was=st.connected;st.connected=false;if(was)save();if(quiet)return;if(!quiet)flash(d.error==='reconnect'?'Withings neu verbinden':'Withings ist nicht verbunden');render();return;}
     if(!r.ok){if(!quiet)flash('Abgleich fehlgeschlagen');return;}
-    const n=applyWithings(d);st.connected=true;st.at=Date.now();st.n=n;save();if(!quiet)flash(n?n+' Waagen-Werte übernommen':'Keine neuen Werte');render();
+    const n=applyWithings(d);st.connected=true;if(st.comp!==1)try{const q=await fetch(DEFAULT_BACKEND+'/withings/data',{headers:syncHeaders()}),a=await q.json();if(q.ok&&a&&a.body&&Array.isArray(a.body.measuregrps)){applyWiComp(a.body.measuregrps);st.comp=1;}}catch(e){}   // einmal: aeltere Zusammensetzung nachholen, Gewicht bleibt unberuehrt
+    st.at=Date.now();st.n=n;save();if(!quiet)flash(n?n+' Waagen-Werte übernommen':'Keine neuen Werte');render();
   }catch(e){if(!quiet)flash('Abgleich fehlgeschlagen');}};
 window.disconnectWithings=async()=>{if(!confirm('Withings trennen? Deine Werte bleiben.'))return;try{await fetch(DEFAULT_BACKEND+'/withings/disconnect',{method:'POST',headers:syncHeaders()});}catch(e){}const st=_wiSt();st.connected=false;save();render();};
 // Automatisch: nach dem Ruecksprung von Withings, beim Start und alle 2 h beim Oeffnen
@@ -13668,7 +13754,10 @@ function _wTrainIv(dd,w){const iv=[],P=300;
   {const a=w&&w.trainLoad&&w.trainLoad.auto;if(a&&a.start)iv.push([a.start-P,a.end+P]);}
   return iv;}
 const _inIv=(t,iv)=>iv.some(r=>t>=r[0]&&t<=r[1]);
-function wDetectHeat(ep,rhr,excl){
+/* Wie weit der Puls in der Sauna ueber dem Ruhepuls liegen muss. 19.12.: 14 Antworten geprueft, 11 x "Nein" bei +34 bis +63,
+   "Ja" ab +67. Start 60. Ab 2 bestaetigten Saunen: 7 unter deinem niedrigsten bestaetigten Wert (50 bis 70). Eigene Grenze. */
+function heatMinD(){return memo('heatD',()=>{const Y=[];Object.keys(S.days||{}).forEach(k=>{const dd=S.days[k],w=dd.whoop||{},a=dd.heatAns;if(a&&num(w.rhr)>0)(w.heat||[]).forEach(h=>{if(a[h.s]===1)Y.push(h.peak-num(w.rhr));});});return Y.length>=2?clamp(Math.min(...Y)-7,50,70):60;});}
+function wDetectHeat(ep,rhr,excl,minD){minD=minD||60;
   const out=[];if(!(rhr>0)||ep.length<40)return out;
   const N=ep.length,thr=Math.max(rhr+30,85);
   const sm=ep.map((e,i)=>{let s=0,n=0;for(let k=i-1;k<=i+1;k++){const x=ep[k];if(x&&x.hr>0){s+=x.hr;n++;}}return n?s/n:0;});
@@ -13705,7 +13794,7 @@ function wDetectHeat(ep,rhr,excl){
     let jump=0;for(let k=on+2;k<=P;k++)jump=Math.max(jump,sm[k]-sm[k-2]);const c8=jump<=11;   // echt 5.10.: +7/+9; Alltagsspitzen +13 und mehr
     // Folgegang (<= 30 min nach einem erkannten): Niveau davor ist der vorige Gang — nur gegen den Ausgang
     const prevG=ses.length&&ep[on].t-ses[ses.length-1].e<=1200;   // Pause zwischen Gaengen <= 20 min (5.10.: 7 min)
-    const c9=pk-pre>=25&&(prevG||pk>=lb+28);            // Hub >= 25 ueber Start und >= 28 ueber Tagesniveau (5.10.: +47/+50; Alltagsspitzen +13 bis +24)
+    const c9=pk-pre>=25&&pk>=rhr+minD&&(prevG||pk>=lb+28);            // Hub >= 25 ueber Start und >= 28 ueber Tagesniveau (5.10.: +47/+50; Alltagsspitzen +13 bis +24)
     const c12=prevG||pre<=lb+15;                         // beginnt nahe am Tagesniveau, nicht mitten in einer Belastung
     // Verlassen: binnen 5 min faellt der Puls >= 8 unter den Gipfel (5.10.: -23 in 1 min). Beim Rad
     // bleibt er auf dem Plateau, die Fahrt geht weiter. Ohne Daten danach (Abruf) gilt es als erfuellt.
@@ -13743,7 +13832,7 @@ function _wRmssdSlot(es){const rr=[],ts=[];es.forEach(e=>(e.recs||[]).forEach(r=
    -3 nach Belastung, null = keine Daten. */
 function wDayStress(ep,dd,dayKey,rhr,hm,wakeT,sleepIv,nep){
   const w=dd.whoop||{};if(!(rhr>0)||!(hm>rhr)||ep.length<60)return {stress:null,heat:[]};
-  const train=_wTrainIv(dd,w),heat=wDetectHeat(ep,rhr,train);
+  const train=_wTrainIv(dd,w),yes=(w.heat||[]).filter(h=>(dd.heatAns||{})[h.s]===1),heat=yes.concat(wDetectHeat(ep,rhr,train,heatMinD()).filter(h=>!yes.some(x=>x.s<h.e&&h.s<x.e))).sort((a,b)=>a.s-b.s);   // bestaetigte Saunen bleiben immer
   const ans=dd.heatAns||{},heatIv=heat.filter(h=>ans[h.s]!==0).map(h=>[h.s,h.dec[1]]);
   const day0=dayDate(dayKey).getTime()/1000,napIv=(w.naps||[]).map(x=>[day0+x.s*3600,day0+x.e*3600]);
   // 24/7 wie WHOOP: die Kurve beginnt um 0 Uhr; wach bewertet ab dem Aufwachen,
@@ -13877,7 +13966,7 @@ function _wFalseSleep(w){const g=w&&w._src==='band'&&w._slDiag,b=g&&g.bs;if(!b||
    nicht vom Band stammen) bleiben. Ergebnis wird als neuere Rechnung markiert, damit der Abgleich es nicht zurueckholt. */
 function _wFixFalseSleep(){const keys=Object.keys(S.days||{}).filter(k=>_wFalseSleep((S.days[k]||{}).whoop)).sort();
   keys.forEach(k=>{const dd=S.days[k],w=dd.whoop,g=w._slDiag,now=Date.now(),rej={t0:num(g.on)||num(g.w0),t1:num(g.off),why:'band',hr:num(w.rhr)||null,ref:null,s2:g.bs.sl2};
-    W_NIGHT_F.concat(['skinTemp','spo2','spo2Min','spo2N','naps','napMin']).forEach(f=>{delete w[f];});
+    W_NIGHT_F.concat(['skinTemp','spo2','spo2Min','spo2N','spo2Low','naps','napMin']).forEach(f=>{delete w[f];});
     if(dd.sleep&&dd.sleep._band_hours!=null&&num(dd.sleep.hours)===num(dd.sleep._band_hours)){delete dd.sleep.hours;delete dd.sleep._band_hours;}
     w._slNote='kein_schlaf';w._slRej=[rej];w._ftN=now;w._ftD=now;w._ft=now;});
   if(keys.length){bumpVer();wDeriveFrom(keys[0]);try{wUpdateVo2max();}catch(e){}_wBleLog('Kein Schlaf laut Band, entfernt: '+keys.join(', '));}
@@ -14044,7 +14133,7 @@ function wFinalizeDay0(agg,dayKey,gen){_wNightBr=null;
     _oldHrv=w0._hrvV===WHRV_VER?(w0._hrvOldMs!=null?num(w0._hrvOldMs):null):(w0.hrvMs!=null?num(w0.hrvMs):null);
     const keepDiag=w0._slDiag;W_NIGHT_F.forEach(f=>{delete w0[f];});if(sleep.ok)w0._slDiag=keepDiag;
     if(slRej.length)w0._slRej=slRej;
-    if(!sleep.ok&&slRej.length){['skinTemp','spo2','spo2Min','spo2N','naps','napMin'].forEach(f=>{delete w0[f];});}   // kamen aus dem falschen Schlaf
+    if(!sleep.ok&&slRej.length){['skinTemp','spo2','spo2Min','spo2N','spo2Low','naps','napMin'].forEach(f=>{delete w0[f];});}   // kamen aus dem falschen Schlaf
     // Schlafdauer, Effizienz, Bett-/Aufwachzeit und Bruecke NUR mit Phasen:
     // ein Fenster ohne Phasen-Ergebnis erfindet sonst eine Nacht
     const part=cutS!=null||cutE!=null||holes.length>0;
@@ -14216,8 +14305,8 @@ function wFinalizeDay0(agg,dayKey,gen){_wNightBr=null;
       tSrc.forEach(e=>{if(!e.sp||e.sp.length<3)return;if(cur&&e.t-cur.t<=90){cur.v=cur.v.concat(e.sp);cur.t=e.t;}else{cur={t:e.t,v:e.sp.slice()};win.push(cur);}});
       const med=a=>{const x=a.slice().sort((p,q)=>p-q);return x[Math.floor(x.length/2)];};
       const wm=win.filter(w=>w.v.length>=5).map(w=>med(w.v));
-      if(wm.length>=3){dd.whoop.spo2=Math.round(med(wm));dd.whoop.spo2Min=Math.min(...wm);dd.whoop.spo2N=wm.length;n++;}
-      else{delete dd.whoop.spo2;delete dd.whoop.spo2Min;delete dd.whoop.spo2N;}}
+      if(wm.length>=3){dd.whoop.spo2=Math.round(med(wm));dd.whoop.spo2Min=Math.min(...wm);dd.whoop.spo2N=wm.length;dd.whoop.spo2Low=wm.filter(v=>v<90).length;n++;}
+      else{delete dd.whoop.spo2;delete dd.whoop.spo2Min;delete dd.whoop.spo2N;delete dd.whoop.spo2Low;}}
   }
   if(gen!==5)delete dd.whoop.skinTempRaw;
 
@@ -14911,7 +15000,7 @@ function wRepairOld(){let n=0;
    Nacht bis 12 Uhr nach), wird sie neu gerechnet. Unabhaengig davon, wie die
    halbe Rechnung entstand (Notbremse, Abbruch, anderes Geraet). */
 // zuerst mit Rohdaten neu rechnen, dann uebrige falsche Naechte ohne Rohdaten aufraeumen
-async function wHealNights(){if(window._atlasStale||WBLE.drain)return 0;let n=0;try{n=await _wHealNights0();}catch(e){}let m=0;try{m=_wFixStressAvg()+_ecgReV2();}catch(e){}return n+m+_wFixFalseSleep();}
+async function wHealNights(){if(window._atlasStale||WBLE.drain)return 0;let n=0;try{n=await _wHealNights0();}catch(e){}let m=0;try{m=_wFixStressAvg()+_ecgReV2()+_ecgReV3();}catch(e){}return n+m+_wFixFalseSleep();}
 /* Offene Nacht: Zeit der letzten Epoche der gespeicherten Rechnung, wenn der Schlaf genau dort endete (<= 10 min) und es
    jetzt mindestens 30 min spaetere, direkt anschliessende Daten gibt. Sonst 0. */
 function _wOpenEnd(w,E){const l=num(String((w&&w._nSig)||'').split(':')[1]),o=num(((w&&w._slDiag)||{}).off);
@@ -17175,6 +17264,8 @@ function _whoopSelfTestRun(){
       const bike=mkH([{min:20,f:()=>R+8},{min:30,f:(f,q)=>q<6?R+8+80*q/6:R+88,sd:0.003},{min:20,f:f=>R+8+80*Math.exp(-8*f),sd:0.003}]);
       const bike2=mkH([{min:20,f:()=>R+8},{min:30,f:(f,q)=>q<6?R+8+70*q/6:R+78,sd:0.004,per:0.006},{min:20,f:f=>R+8+70*Math.exp(-6*f)}]);
       const sit=mkH([{min:15,f:()=>R+8},{min:30,f:(f,q)=>q<6?R+8+90*q/6:R+98,sd:0.15,en:0.25},{min:30,f:f=>R+12+86*Math.exp(-2.5*f),sd:0.003}]);
+      {const warm=mkH([{min:30,f:()=>R+5},{min:14,f:f=>R+6+42*(1-Math.pow(1-f,1.6)),tag:1},{min:30,f:f=>R+48-40*(1-Math.exp(-3*f)),sd:0.004}]);
+        ck('Sauna: ruhiger Anstieg nur +48 über Ruhepuls ist keine Sauna, mit gelernter Grenze 45 schon',wDetectHeat(warm.ep,R,[]).length===0&&wDetectHeat(warm.ep,R,[],45).length===1,wDetectHeat(warm.ep,R,[]).length+'/'+wDetectHeat(warm.ep,R,[],45).length);}
       const fp=[bike,bike2,sit].map(x=>wDetectHeat(x.ep,R,[]).length);
       ckI('I42',okS&&fp.every(n=>n===0),JSON.stringify({sauna:hs.map(o=>o.rounds.map(x=>[(x[0]-sa.ep[0].t)/60,(x[1]-sa.ep[0].t)/60])),soll:sa.mk.map(x=>[(x[0]-sa.ep[0].t)/60,(x[1]-sa.ep[0].t)/60]),fehlalarme:fp}));}
      // I43 echte Sauna 5.10. (Minutenwerte vom Band): 2 Gaenge ~16:40-16:48 und ~16:55-17:07 bei
@@ -17269,6 +17360,30 @@ function _whoopSelfTestRun(){
      ck('Ernährungs-Score: Pommes → −6 Samenöl-Abzug',fr.abz.samenoel===6&&fr.wert<=full.wert-6,JSON.stringify(fr.abz));
    }catch(e){ck('Ernährungs-Tests',false,String(e.message||e));}
    finally{const o=JSON.parse(snap);S.days=o.days;S.profile=o.prof;curDate=cd0;bumpVer();}}
+  // ===== 19.12.: EKG-Doppelzaehlung, Journal-Tag, Gewicht, Labor, HRV-Trend, Waage =====
+  {const o0=JSON.stringify(S),cd0=curDate;try{
+    let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;},g=()=>Math.sqrt(-2*Math.log(rnd()||1e-9))*Math.cos(6.2832*rnd());
+    const nsr=(n,m)=>Array.from({length:n},()=>m*(1+0.03*g())),dbl=nsr(34,0.88).flatMap((v,i)=>i%2?[v*0.38,v*0.62]:[v]);
+    ck('EKG: doppelt gezählte Schläge erkannt',ecgDouble(dbl).n>=3&&Math.abs(ecgDouble(dbl).T-0.88)<0.08,JSON.stringify(ecgDouble(dbl)));
+    ck('EKG: normaler Rhythmus ist keine Doppelzählung',ecgDouble(nsr(36,0.8)).n===0);
+    let af=0;for(let r=0;r<400;r++){const m=0.45+0.4*rnd(),x=Array.from({length:Math.round(30/m)},()=>Math.max(0.28,m*(1+0.24*g())));if(ecgDouble(x).n>=3)af++;}
+    ck('EKG: unregelmäßiger Rhythmus (AF-Muster) wird nicht als Doppelzählung verworfen (≤ 2 %)',af<=8,af+' von 400');
+    const pv=(n,per,cp)=>{const o=[];for(let i=0;i<n;i++){const T=0.86*(1+0.02*g());if(i%per===per-1){o.push(T*cp,T*(2-cp));i++;}else o.push(T);}return o;};
+    const pvc=[2,3,4,5].flatMap(p=>[0.48,0.55,0.65].map(c=>ecgDouble(pv(34,p,c)).n));
+    ck('EKG: echte Extraschläge mit Pause sind keine Doppelzählung',pvc.every(n=>n<3),pvc.join(','));
+    S.days={};const D0=i=>{const d=new Date();d.setDate(d.getDate()-i);return todayStr(d);};curDate=todayStr();
+    for(let i=1;i<=40;i++){const al=i%4===0;S.days[D0(i)]=Object.assign(defDay(),{whoopJ:{'Have any alcoholic drinks?':al},whoop:{_src:'whoop',_gen:5,recoveryScore:(al?40:70)+i%3,hrvMs:al?40:52,rhr:al?66:58}});}
+    bumpVer();{const e=whoopJournalEffects().find(x=>x.lab==='Alkohol');ck('WHOOP-Journal zählt zum Morgen desselben Zyklus',!!e&&e.d<-27&&e.d>-33&&e.dh===-12&&e.dr===8,JSON.stringify(e));}
+    S.days={};for(let i=0;i<30;i++){const lo=i<9;S.days[D0(i)]=Object.assign(defDay(),{whoop:{_src:'band',_gen:4,_av:WALGO_VER,_avN:WALGO_VER,sleepHours:8,hrvMs:(lo?38:48)+(i%3-1)*2,rhr:(lo?66:62)+i%2}});}
+    bumpVer();{const v=vitShift();ck('HRV-Trend: Abfall über 9 Nächte erkannt, Vergleich mit davor',!!v&&Math.abs(v.n-9)<=1&&v.hrvRef>=47&&v.hrv<=39,JSON.stringify(v));}
+    Object.values(S.days).forEach((d,i)=>{d.whoop.hrvMs=46+(i%5-2)*2;d.whoop.rhr=62+i%2;});bumpVer();ck('HRV-Trend: normale Schwankung löst nichts aus',vitShift()===null);
+    S.profile.goal='leanbulk';S.profile.weight=70;S.body={measures:{},bf:[],wt:[]};for(let i=13;i>=0;i--)S.body.wt.push({d:D0(i),v:Math.round((70-(13-i)*0.15)*10)/10});bumpVer();
+    {const t=weightTrendCheck();ck('Gewicht fällt bei Ziel Aufbau: Text sagt „nimmst ab“',t.status==='loss'&&/nimmst ab/.test(t.msg),JSON.stringify(t));}
+    S.bloods=[{name:'Vitamin D',val:'0',unit:'ng/ml',date:D0(1)},{name:'Vitamin D',val:'22',unit:'ng/ml',date:D0(0)},{name:'LH',val:'0.05',unit:'IU/l',date:D0(0)}];
+    {const b=bloodByMarker();ck('Labor: 0 wird nicht bewertet, niedrige echte Werte schon',b.vitd.entries[0].odd&&!isFinite(b.vitd.entries[0].val)&&b.vitd.entries[1].val===22&&b.lh.entries[0].val===0.05);}
+    {const w0=JSON.stringify(S.body.wt);applyWiComp([{date:Math.floor(Date.now()/1000),measures:[{type:1,value:999,unit:0},{type:5,value:615,unit:-1},{type:8,value:8200,unit:-3},{type:76,value:585,unit:-1},{type:77,value:40,unit:0},{type:88,value:31,unit:-1}]}]);
+      ck('Waage: Muskel, Wasser, Knochen, Fett gespeichert, Gewicht unverändert',JSON.stringify(S.body.comp[todayStr()])==='{"lean":61.5,"fat":8.2,"mus":58.5,"h2o":40,"bone":3.1}'&&JSON.stringify(S.body.wt)===w0&&bodyComp(todayStr(),'lean')===61.5,JSON.stringify(S.body.comp));}
+  }catch(e){ck('Tests vom 19.12.',false,String(e.message||e));}finally{S=JSON.parse(o0);curDate=cd0;bumpVer();}}
   // ===== Band: zwei Tagesabschnitte (Neuinstallation) werden zusammengefuehrt =====
   try{const mk=(f,l,ep,ft)=>{const ser=new Array(240).fill(null);for(let i=f;i<=l;i++)ser[i]=2;return {_src:'band',_av:WALGO_VER,_avN:WALGO_VER,_avD:WALGO_VER,_dayEp:ep,_ftD:ft,_nightEp:900,steps:f?3000:4666,stress:{t0:1000,ser,mv:[],dig:[]}};};
     const srv=mk(0,164,1644,1),ph=mk(165,239,760,2),r=_wMergeBand(srv,ph).w,sp=_wSerSpan(r.stress);
@@ -18056,6 +18171,35 @@ function bpReminder(){if(curDate!==todayStr()||new Date().getHours()<7)return ''
   if((S.bp||[]).some(x=>x.d===t))return '';let off=false;try{off=localStorage.getItem('atlas_bprem')===t;}catch(e){}if(off)return '';
   return `<div class="panel" style="display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:12px 14px"><div style="flex:1;min-width:0"><b class="sm">Blutdruck heute messen</b><div class="xs mut" style="margin-top:2px">Sitzend, nach 5 min Ruhe, vor dem Kaffee. Morgens und abends.</div></div>
     <button class="sm flex0" style="margin:0" onclick="openBPQuick()">Eintragen</button><button class="ghost sm flex0" style="margin:0;padding:6px 9px" aria-label="Heute ausblenden" onclick="try{localStorage.setItem('atlas_bprem','${t}')}catch(e){};render()">✕</button></div>`;}
+/* HRV-Abfall ueber mehrere Naechte (19.12.): die letzten 5-21 Naechte gegen die bis zu 28 Naechte DAVOR, nur gleiches
+   Geraet. So wandert der Vergleichswert nicht mit nach unten (das tut der 30-Tage-Normalwert). Gemeldet wird nur: HRV
+   mind. 10 % tiefer, 75 % der Naechte darunter, letzte Nacht darunter, dazu Ruhepuls +1,5 oder HRV -20 %. Eigene Grenzen.
+   Ein Hinweis, keine Ursache. */
+function vitShift(endKey){endKey=endKey||todayStr();return memo('vShift|'+endKey,()=>{const L=[],mig=wHrvMig(),b=dayDate(endKey);let g=null;
+  for(let i=0;i<50;i++){const d=new Date(b);d.setDate(b.getDate()-i);const k=todayStr(d),w=(S.days[k]||{}).whoop;if(!w||!(num(w.hrvMs)>0)||!(num(w.rhr)>0)||(w._src==='band'&&_wPartNight(w)))continue;
+    const q=(w._src||'x')+num(w._gen);if(g==null){if(i>2)return null;g=q;}if(q!==g)continue;L.push({k,h:q==='band5'?_wHrvLnOf(w,mig):Math.log(num(w.hrvMs)),r:num(w.rhr)});}
+  let best=null;for(let n=5;n<=21&&L.length-n>=10;n++){const A=L.slice(0,n),B=L.slice(n,n+28),a=_med(A.map(x=>x.h)),m=_med(B.map(x=>x.h)),sd=Math.max(0.08,1.4826*_med(B.map(x=>Math.abs(x.h-m)))),drop=1-Math.exp(a-m),ra=_med(A.map(x=>x.r)),rb=_med(B.map(x=>x.r));
+    if(drop<0.1||L[0].h>=m||A.filter(x=>x.h<m).length<0.75*n||!(ra-rb>=1.5||drop>=0.2))continue;if(A[n-1].h>=m)continue;const mw=L=>L.reduce((t,x)=>t+x.h,0)/L.length,z=(mw(B)-mw(A))/(sd*Math.sqrt(1/n+1/B.length));   // Beginn: wo der Unterschied der Mittel am klarsten ist
+    
+    if(z>=2&&(!best||z>best.z))best={k0:A[n-1].k,n,nRef:B.length,hrv:Math.round(Math.exp(a)),hrvRef:Math.round(Math.exp(m)),rhr:Math.round(ra),rhrRef:Math.round(rb),z};}
+  return best;});}
+// Was in der Zeit eingetragen ist: nur Fakten mit Datum, keine Ursache
+function vitShiftFacts(s){const out=[],K=[];for(let d=dayDate(s.k0);todayStr(d)<=todayStr();d.setDate(d.getDate()+1))K.push(todayStr(d));
+  const dm=k=>dayDate(k).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'}),W=f=>{const p=K.map(k=>num(((S.days[k]||{}).whoop||{})[f])).filter(v=>v>0),q=[];for(let i=1;i<=28;i++){const d=dayDate(s.k0);d.setDate(d.getDate()-i);const v=num(((S.days[todayStr(d)]||{}).whoop||{})[f]);if(v>0)q.push(v);}return p.length>3&&q.length>6?[_med(p),_med(q)]:null;};
+  const al=K.filter(k=>stimAlcoholG(k)>0),ni=K.filter(k=>stimNicMg(k)>0),wt=bodyState().wt.filter(x=>x.d>=s.k0),sl=W('sleepHours'),st=W('dayStrain');
+  if(al.length)out.push('Alkohol: '+al.map(dm).join(', '));if(ni.length)out.push('Nikotin: '+ni.map(dm).join(', '));
+  if(wt.length>1){const d=Math.round((wt[wt.length-1].v-wt[0].v)*10)/10;if(Math.abs(d)>=0.5)out.push('Gewicht: '+(d>0?'+':'−')+fmtDe(Math.abs(d))+' kg');}
+  if(sl)out.push('Schlaf: '+fmtH(sl[0])+', davor '+fmtH(sl[1]));if(st)out.push('Strain: '+fmtDe(Math.round(st[0]*10)/10)+', davor '+fmtDe(Math.round(st[1]*10)/10));
+  try{const f=dayDate(s.k0);f.setDate(f.getDate()-28);const n=stackActive().map(it=>[it.name,_stxStart(it)]).filter(x=>x[1]&&x[1]>=todayStr(f));if(n.length)out.push('Neu im Stack: '+n.map(x=>x[0]+' ab '+dm(x[1])).join(', '));}catch(e){}
+  return out;}
+function shiftBanner(){if(curDate!==todayStr()||illnessWatch().alert)return '';const s=vitShift();if(!s)return '';try{const o=JSON.parse(localStorage.getItem('atlas_shift')||'null');if(o&&Date.now()-o.t<7*864e5)return '';}catch(e){}
+  const F=vitShiftFacts(s),dt=dayDate(s.k0).toLocaleDateString('de-DE',{day:'numeric',month:'long'});
+  return `<div class="panel" style="border:1px solid var(--amber);margin-bottom:12px;padding:12px 14px"><div class="between"><b class="sm">HRV niedriger seit ${dt}</b><button class="ghost sm flex0" style="margin:0;padding:6px 9px" aria-label="7 Tage ausblenden" onclick="try{localStorage.setItem('atlas_shift',JSON.stringify({t:Date.now()}))}catch(e){};render()">✕</button></div>
+    <div class="sm" style="margin-top:4px;line-height:1.5">HRV <b>${s.hrv}</b> statt ${s.hrvRef} ms. Ruhepuls <b>${s.rhr}</b> statt ${s.rhrRef} bpm.</div>
+    <div class="xs mut" style="margin-top:2px;line-height:1.5">Mittel aus ${s.n} Nächten, verglichen mit ${s.nRef} Nächten davor.</div>
+    ${F.length?`<details style="margin-top:8px"><summary class="xs" style="cursor:pointer;font-weight:600;min-height:28px">Was sich in dieser Zeit geändert hat</summary><div class="xs mut" style="line-height:1.6">${F.map(escapeHtml).join('<br>')}<br>Eine Ursache ist damit nicht bewiesen.</div></details>`:''}
+    <div class="xs" style="margin-top:6px;line-height:1.5">Plane die nächsten Tage lockerer. Bleibt es so oder fühlst du dich krank, lass es ärztlich abklären.</div>
+    <button class="sec sm" style="margin-top:10px;min-height:44px" onclick="openTrend('hrv')">HRV-Verlauf ansehen</button></div>`;}
 function illnessBanner(){if(curDate!==todayStr())return '';const iw=illnessWatch();if(!iw.alert)return '';let off=false;try{off=localStorage.getItem('atlas_ill')===todayStr();}catch(e){}if(off)return '';
   return `<div class="panel" style="border:1px solid var(--amber);margin-bottom:12px;padding:12px 14px"><div class="between"><b class="sm">Mögliche Infektion im Anflug</b><button class="ghost sm flex0" style="width:30px;padding:4px 0;margin:0" onclick="try{localStorage.setItem('atlas_ill',todayStr())}catch(e){};render()">✕</button></div>
     <div class="xs mut" style="margin-top:4px;line-height:1.5">${iw.signals.map(x=>x.txt).join(' · ')}. Mehrere Werte weichen gleichzeitig von deinem Normal ab, das typische Muster vor einem Infekt.</div>
@@ -18320,7 +18464,7 @@ window.exportHealthReport=async()=>{const e=v=>escapeHtml(v==null?'':String(v)),
     return `<tr><td>${e(it.name)}</td><td>${it.dose!==''&&it.dose!=null?fmtDe(num(it.dose))+' '+e(it.unit||''):''}</td><td>${e(stackRhythm(it))}</td><td>${ds&&ds.lastWeek!=null?fmtDe(Math.round(ds.lastWeek*10)/10)+' '+e(it.unit||'')+' (letzte Woche)':''}</td></tr>`;}).join('');
   const bl=Object.values(bloodByMarker()).map(o=>{const l=o.entries[o.entries.length-1],r=refRange(o.ref);
     return `<tr><td>${e(o.ref.n)}</td><td>${isFinite(l.val)?fmtDe(l.val)+' '+e(o.ref.u):e(l.raw+' '+l.rawUnit)+' (Einheit prüfen)'}</td><td>${fmtDe(r.lo)}–${fmtDe(r.hi)} ${e(o.ref.u)}</td><td>${e(l.date)}</td></tr>`;}).join('');
-  let ecg='';for(let i=0;i<90;i++){const d=new Date();d.setDate(d.getDate()-i);((S.days[todayStr(d)]||{}).ecg||[]).forEach(x=>{ecg+=`<li>${new Date(x.at).toLocaleString('de-DE')} · ${x.n} Messwerte · ${ecgValid(x)?e((ECG_CLS[x.an.cls]||ECG_CLS.unklar)[0])+' (Screen, keine Diagnose)':'Qualität nicht ausreichend, nicht gewertet'}</li>`;});}
+  let ecg='';for(let i=0;i<90;i++){const d=new Date();d.setDate(d.getDate()-i);((S.days[todayStr(d)]||{}).ecg||[]).forEach(x=>{ecg+=`<li>${new Date(x.at).toLocaleString('de-DE')} · ${x.n} Messwerte · ${ecgValid(x)?e(ecgCls(x.an)[0])+' (Screen, keine Diagnose)':'Qualität nicht ausreichend, nicht gewertet'}</li>`;});}
   const age=p.birthday?Math.floor((Date.now()-new Date(p.birthday))/3.15576e10):null;
   const html=`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gesundheitsbericht ${today}</title>
 <style>body{font:14px/1.45 -apple-system,Helvetica,Arial,sans-serif;color:#111;max-width:760px;margin:24px auto;padding:0 16px}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:22px 0 6px;border-bottom:1px solid #ccc;padding-bottom:3px}table{width:100%;border-collapse:collapse}td{padding:4px 6px;border-bottom:1px solid #eee;vertical-align:top}.m{color:#666;font-size:12px}</style></head><body>
