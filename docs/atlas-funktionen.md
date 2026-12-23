@@ -183,7 +183,7 @@ Quellen-Kürzel:
 
 ### 23. Basics (`hubermanScore`, Z. 5995)
 - Quelle: Hand (Haken) und Band (`wAutoBasics`, Z. 15515: „Konstante Schlafzeiten" ±30 min vom Median, „Kein Essen" ≥ 2,5 h vor dem Einschlafen).
-- Gewichte `HP_WEIGHTS` (Z. 5990): Schlafzeiten 10, Licht 9, Cardio 9, je 6 für Bett, Kühle, Dunkel, Wärme, kein Essen; 5 für Koffein, Trinken, Atmung, NSDR; 4 Sonnenuntergang, Kälte; 3 Maske, Theanin.
+- Gewichte `HP_WEIGHTS` (Z. 5990): Schlafzeiten 10, Licht 9, Cardio 9, je 6 für Bett, Dunkel, Wärme, kein Essen; 5 für Kühle, Koffein, Trinken, Atmung; 4 NSDR; 3 Kälte, Maske, Theanin; 2 Abendlicht (seit 23.12. nach Quellenprüfung).
 - Wert = Σ erfüllte Gewichte / Σ alle × 100.
 
 ### 24. Ernährung (`nutParts`, Z. 2419) und Supplements (`suppNeedScore`, Z. 2438)

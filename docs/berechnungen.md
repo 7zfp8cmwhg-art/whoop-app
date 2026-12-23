@@ -164,3 +164,28 @@ Sauna gegen Cardio (auch ungeloggt) — alle Prüfungen müssen passen: Bewegung
 Fremd abgeholte Daten: Steht der Lesezeiger des Bandes beim Verbinden > 30 min hinter der letzten von Atlas gelesenen Messung, hat ein anderes Gerät die Zeit dazwischen geholt (whoopBand.lostGaps) — Hinweis im Dashboard.
 
 **Plan-Tests (Selbsttest Abschnitt 10, `_planSelfTest`):** Umsetzung von docs/plan-review.md Abschnitt 8. Nummern wie in den Plänen (HRV T1–T13, Schlaf I42–I55 als „Schlaf I…“, Rhythmus 1–14, VO₂ T1–T20). Abweichungen mit Grund im Testkommentar: HRV T3 (zwei Fehlschläge in Folge werden geschnitten, nicht ersetzt), Schlaf I43 (`luecke_ende` nach I38), Schlaf I48 (bekannte Lücke bis zur Messung an echten Nächten).
+
+## Geprüfte Quellen (23.12.2026)
+
+Jede Quelle wurde in PubMed, PMC oder bei der EFSA nachgeschlagen. Nicht aufgeführte Quellen sind noch offen.
+
+| Thema | Quelle | Folge in Atlas |
+|---|---|---|
+| Schritte (Pace of Aging) | Paluch 2022, PubMed 35247352: Mediane 3553/5801/7842/10901, HR 1/0,60/0,55/0,47 | Stützpunkte korrigiert (vorher 3500/7000/9000/10900) |
+| Intensive Minuten | Lee 2022, 35876019: 150–299 min 21–23 % weniger Sterblichkeit | HR 0,78 statt 0,71 |
+| Koffein | Gardiner 2023, 36870101: 107 mg ≥ 8,8 h, 217,5 mg ≥ 13,2 h vor dem Schlaf; kein Beleg für 90–120 min Warten (PMC10930107) | „Koffein ab jetzt“ entfernt, Stopp-Text neu |
+| Raumtemperatur | 37474050 (ältere Menschen, 20–25 °C) | „18°“ gestrichen, Beleg moderat |
+| Sauna | Laukkanen 2015, 25705824: 4–7×/Woche, > 19 min | Text ~80 °C |
+| Kälte, Atmung | Cain 2025, 39879231; Balban 2023, 36630953 | Kälte abgeschwächt, zyklisches Seufzen genannt |
+| Pausen im Krafttraining | Singer 2024, 39205815: > 60 s kleiner Vorteil, > 90 s keiner sicher | Kommentar in `restRec`, Werte unverändert |
+| Alkohol und Erholung | Pietilä 2018, 29549064 | falscher Link ersetzt |
+| Oxalat, Innereien, Emulgator, Soja | 15826055, 35321287, 34774538, 33383165 | vier falsche Links ersetzt |
+| Obergrenzen | EFSA: B6 12 mg, Mg (Supplement) 250 mg, Zink 25 mg, Selen 255 µg, Kupfer 5 mg | Dosen in `MICROS`, `SUPP_KB` darunter |
+| Vitamin D, K2 | 42451097, 38828931; AVADEC 35465686 | kein Testosteron-Effekt, kein Gefäßschutz |
+| Bor, Nattokinase, NMN, Glutamin | 7889885, 33843667, 39531138, 29784526: ohne Effekt | Beleg schwach |
+| Kollagen | Bischof 2024, 39060741; Haut 40324552 | Beleg moderat, Haut gestrichen |
+| Alpha-GPC, Omega-3 | 34817582 (Schlaganfall), 34612056 (Vorhofflimmern) | Warnhinweise |
+| Taurin, Ashwagandha, Tongkat, Melatonin | 40472098, 42199854, 36013514, 38888087 | Texte korrigiert |
+| NAC, Spermidin, DIM, Maca | 28102488, 35616942, 36111381, 20691074 | Beleg herabgestuft |
+| Inositol, Glucosamin, Astaxanthin | 38163998, 29980200, 34578794 | Texte korrigiert |
+| Schlafphasen und Alter | Boulos 2019, 31006560: Anteile N2, N3, REM kaum altersabhängig | `SLREF` unverändert, Prozentwerte noch offen |

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="atlas-build" content="112-2026-12-23d">
+<meta name="atlas-build" content="113-2026-12-23e">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1652,13 +1652,13 @@ function mealSum(d){const m=dayRO(d).meals||[];return m.reduce((a,x)=>({kcal:a.k
 // Mikro-Standard: dri = Mindestbedarf/Tag, opt = optimal, imp = Basis-Wichtigkeit, markers = verknüpfte Blutwerte, methyl = SNPs die den Bedarf erhöhen
 const MICROS=[
   {k:"vitd",n:"Vitamin D",dri:20,src:"DGE (ohne Sonne)",opt:50,u:"mcg",imp:5,role:"Hormone, Immun, Knochen",supp:"Vitamin D3",dose:"2000–4000 IU/Tag",markers:["vitd"],methyl:["VDR"]},
-  {k:"mag",n:"Magnesium",dri:350,src:"EFSA AI",opt:450,u:"mg",imp:4,role:"Schlaf, Muskeln, 300+ Enzyme",supp:"Magnesium Glycinat",dose:"300–400 mg/Tag",markers:["mag"],methyl:["COMT","VDR"]},
+  {k:"mag",n:"Magnesium",dri:350,src:"EFSA AI",opt:450,u:"mg",imp:4,role:"Schlaf, Muskeln, 300+ Enzyme",supp:"Magnesium Glycinat",dose:"bis 250 mg/Tag",markers:["mag"],methyl:["COMT","VDR"]},
   {k:"ome",n:"Omega-3 (EPA/DHA)",dri:250,src:"EFSA AI EPA+DHA",opt:2500,u:"mg",imp:4,role:"Herz, Entzündung, Hirn",supp:"Omega-3",dose:"2–3 g/Tag",markers:["crp","ldl"],methyl:[]},
   {k:"b12",n:"Vitamin B12",dri:4.0,src:"EFSA/DGE",opt:6,u:"mcg",imp:4,role:"Nerven, Blutbildung, Methylierung",supp:"Methyl-B12",dose:"500–1000 mcg/Tag",markers:["b12","hcy"],methyl:["MTHFR_C677T","MTHFR_A1298C","MTRR"]},
   {k:"fol",n:"Folat",dri:330,src:"EFSA",opt:600,u:"mcg",imp:4,role:"DNA, Methylierung, Homocystein",supp:"Methylfolat (5-MTHF)",dose:"400–800 mcg/Tag",markers:["fol","hcy"],methyl:["MTHFR_C677T","MTHFR_A1298C"]},
-  {k:"zinc",n:"Zink",dri:14,src:"EFSA (mittl. Phytat)",opt:15,u:"mg",imp:3,role:"Testosteron, Immun, Wundheilung",supp:"Zink Bisglycinat",dose:"15–25 mg/Tag",markers:["zinc"],methyl:[]},
+  {k:"zinc",n:"Zink",dri:14,src:"EFSA (mittl. Phytat)",opt:15,u:"mg",imp:3,role:"Testosteron, Immun, Wundheilung",supp:"Zink Bisglycinat",dose:"15 mg/Tag",markers:["zinc"],methyl:[]},
   {k:"iron",n:"Eisen",dri:11,src:"EFSA",opt:12,u:"mg",imp:3,role:"Sauerstofftransport, Energie",supp:"Eisen Bisglycinat",dose:"nur bei niedrigem Ferritin",markers:["ferr"],methyl:[]},
-  {k:"b6",n:"Vitamin B6 (P5P)",dri:1.7,src:"EFSA",opt:2,u:"mg",imp:3,role:"Neurotransmitter, Homocystein",supp:"P5P (aktives B6)",dose:"10–25 mg/Tag",markers:["hcy"],methyl:["CBS","MAO_A"]},
+  {k:"b6",n:"Vitamin B6 (P5P)",dri:1.7,src:"EFSA",opt:2,u:"mg",imp:3,role:"Neurotransmitter, Homocystein",supp:"P5P (aktives B6)",dose:"bis 10 mg/Tag",markers:["hcy"],methyl:["CBS","MAO_A"]},
   {k:"k2",n:"Vitamin K2",dri:120,src:"keine offizielle Referenz",noRef:true,opt:180,u:"mcg",imp:3,role:"Kalziumlenkung, Gefäße/Knochen",supp:"Vitamin K2 MK-7",dose:"100–200 mcg/Tag",markers:[],methyl:["VDR"]},
   {k:"b2",n:"Vitamin B2 (Riboflavin)",dri:1.6,src:"EFSA",opt:2,u:"mg",imp:2,role:"Energie, MTHFR-Cofaktor",supp:"Riboflavin B2",dose:"10–20 mg/Tag",markers:[],methyl:["MTHFR_C677T","MAO_A"]},
   {k:"vitc",n:"Vitamin C",dri:110,src:"EFSA/DGE",opt:200,u:"mg",imp:2,role:"Immun, Kollagen, Antioxidans",supp:"Vitamin C",dose:"500 mg/Tag",markers:[],methyl:[]},
@@ -1675,10 +1675,10 @@ const MICROS=[
   {k:"b5",n:"Vitamin B5 (Pantothen.)",dri:5,src:"EFSA AI",opt:7,u:"mg",imp:1,role:"Coenzym A, Hormone",supp:"Pantothensäure",dose:"über Ernährung",markers:[],methyl:[]},
   {k:"bio",n:"Biotin (B7)",dri:40,src:"EFSA AI",opt:50,u:"mcg",imp:1,role:"Haare, Haut, Nägel",supp:"Biotin",dose:"über Ernährung",markers:[],methyl:[]},
   {k:"iod",n:"Jod",dri:150,src:"EFSA",opt:200,u:"mcg",imp:3,role:"Schilddrüse, Stoffwechsel",supp:"Jod / Kelp",dose:"150 mcg/Tag",markers:["tsh"],methyl:[]},
-  {k:"cop",n:"Kupfer",dri:1.6,src:"EFSA AI",opt:1.2,u:"mg",imp:2,role:"Eisenverwertung, Bindegewebe",supp:"Kupfer (nur mit Zink balancieren)",dose:"über Ernährung",markers:[],methyl:[]},
+  {k:"cop",n:"Kupfer",dri:1.6,src:"EFSA AI",opt:1.6,u:"mg",imp:2,role:"Eisenverwertung, Bindegewebe",supp:"Kupfer (nur mit Zink balancieren)",dose:"über Ernährung",markers:[],methyl:[]},
   {k:"man",n:"Mangan",dri:3,src:"EFSA AI",opt:3,u:"mg",imp:1,role:"Knochen, Enzyme",supp:"über Ernährung",dose:"über Ernährung",markers:[],methyl:[]},
   {k:"chr",n:"Chrom",dri:200,src:"Kraftsport-Supplementdosis (Nutzen unsicher)",opt:200,u:"mcg",imp:1,role:"Insulinsensitivität",supp:"Chrompicolinat",dose:"über Ernährung",markers:["hba1c"],methyl:[]},
-  {k:"mol",n:"Molybdän",dri:65,src:"EFSA AI",opt:60,u:"mcg",imp:1,role:"Entgiftungsenzyme",supp:"über Ernährung",dose:"über Ernährung",markers:[],methyl:["CBS"]},
+  {k:"mol",n:"Molybdän",dri:65,src:"EFSA AI",opt:65,u:"mcg",imp:1,role:"Entgiftungsenzyme",supp:"über Ernährung",dose:"über Ernährung",markers:[],methyl:["CBS"]},
   {k:"pho",n:"Phosphor",dri:550,src:"EFSA AI",opt:800,u:"mg",imp:1,role:"Knochen, ATP",supp:"über Ernährung",dose:"über Ernährung",markers:[],methyl:[]},
   {k:"nao",n:"Natrium",dri:1500,src:"DGE Schätzwert (Obergrenze ~2000)",opt:2300,u:"mg",imp:2,role:"Elektrolyt, Blutdruck",supp:"Elektrolyte",dose:"über Ernährung",markers:[],methyl:[]},
   {k:"gly",n:"Glycin",dri:3000,src:"Huberman: 3 g vor dem Schlaf",opt:5000,u:"mg",imp:2,role:"Kollagen, Schlaf, Entgiftung",supp:"Glycin / Kollagen",dose:"3–5 g abends",markers:[],methyl:[]},
@@ -1730,7 +1730,7 @@ function elementalAmount(name,mg,mode){
    Reihenfolge: spezifische Namen vor generischen (matchRef nimmt den ersten Treffer). */
 const BLOODREF=[
  // ── Vitamine & Mineralstoffe ──
- {k:"vitd",cat:"Vitamine & Mineralstoffe",n:"Vitamin D (25-OH)",aka:["vitamin d","25-oh","25 oh","25-hydroxy","calcidiol"],u:"ng/ml",lo:40,hi:60,info:"Immun, Hormone, Knochen.",wx:["Braucht Magnesium als Cofaktor — Mg-Mangel bremst die Aktivierung.","Immer mit Vitamin K2 supplementieren (lenkt Kalzium in Knochen statt Gefäße).","Hebt Testosteron & Immunfunktion; niedrige Werte ↔ höhere Infekt-/Entzündungsneigung (CRP).","Fettlöslich → mit einer fetthaltigen Mahlzeit einnehmen."]},
+ {k:"vitd",cat:"Vitamine & Mineralstoffe",n:"Vitamin D (25-OH)",aka:["vitamin d","25-oh","25 oh","25-hydroxy","calcidiol"],u:"ng/ml",lo:40,hi:60,info:"Immun, Hormone, Knochen.",wx:["Braucht Magnesium als Cofaktor — Mg-Mangel bremst die Aktivierung.","K2 dazu ist möglich. Einen Schutz der Gefäße hat eine große Studie nicht gezeigt.","Ein Mangel geht mit mehr Infekten einher. Auf Testosteron wirkt es nicht.","Fettlöslich → mit einer fetthaltigen Mahlzeit einnehmen."]},
  {k:"b12",cat:"Vitamine & Mineralstoffe",n:"Vitamin B12",aka:["holo-tc","holotranscobalamin","b12","cobalamin"],u:"pg/ml",lo:500,hi:900,info:"Nerven, Blutbildung, Methylierung.",wx:["Senkt zusammen mit Folat & B6 das Homocystein.","Mangel maskiert sich bei gleichzeitig hohem Folat — beide zusammen messen.","MTHFR/MTRR-Genvarianten → methylierte Form (Methylcobalamin) nötig.","Niedrig → MCV im Blutbild steigt (große Erythrozyten)."]},
  {k:"fol",cat:"Vitamine & Mineralstoffe",n:"Folat",aka:["folat","folsäure","folate"],u:"ng/ml",lo:10,hi:24,info:"Methylierung, DNA-Synthese.",wx:["Arbeitet mit B12 & B6 im Homocystein-Abbau.","Bei MTHFR-Variante methyliertes Folat (5-MTHF) statt Folsäure.","Sehr hohe Folsäure kann B12-Mangel verschleiern."]},
  {k:"b6",cat:"Vitamine & Mineralstoffe",n:"Vitamin B6 (P5P)",aka:["pyridoxal","p5p","vitamin b6","b6"],u:"nmol/l",lo:30,hi:110,info:"Neurotransmitter, Homocystein.",wx:["Dritter Partner (mit B12/Folat) im Homocystein-Abbau.","Nötig für Serotonin/Dopamin/GABA-Bildung.","Sehr hohe Dosen über Zeit → Nervenkribbeln (Neuropathie)."]},
@@ -2362,7 +2362,8 @@ function variantChips(i,name){
 }
 function exInfo(name){const all=allEx();return all.find(x=>x.n===name)||all.find(x=>x.n===exBase(name))||{m:"",t:"i"}}
 function exOptions(){const g={};allEx().forEach(e=>{(g[e.m]=g[e.m]||[]).push(e.n)});return Object.entries(g).map(([m,a])=>`<optgroup label="${m}">${a.map(n=>`<option>${n}</option>`).join("")}</optgroup>`).join("")}
-// Optimale Pause (Schoenfeld 2016, de Salles 2009): schwerer/näher am Versagen → länger
+// Pause: schwerer/naeher am Versagen → laenger. Fuer Muskelaufbau reichen meist 60-90 s, darueber kaum Zusatznutzen (Singer 2024,
+// PubMed 39205815); laenger zaehlt vor allem fuer Kraft und schwere Mehrgelenkuebungen (Schoenfeld 2016).
 function restRec(reps,rir,type){
   reps=num(reps)||10;let b=reps<=5?240:reps<=8?180:reps<=12?135:reps<=20?90:60;
   if(type==="c")b+=30;const R=(rir===""||rir==null)?2:num(rir);if(R<=1)b+=30;else if(R>=3)b-=30;
@@ -2398,7 +2399,7 @@ const SUPPLIB=[
  {n:"Vitamin C",cat:"Vitamine",timing:"Morgens",purpose:"Immun, Antioxidans",imp:2,dose:w=>"500 mg"},
  {n:"Omega-3 (EPA/DHA)",cat:"Fettsäuren",timing:"Morgens",purpose:"Herz, Entzündung, Hirn",imp:4,dose:w=>"2–3 g"},
  {n:"Magnesium Glycinat",cat:"Mineralien",timing:"Abend",purpose:"Schlaf, Muskeln, Stress",imp:4,dose:w=>Math.round(clamp(w*5,200,450))+" mg"},
- {n:"Zink",cat:"Mineralien",timing:"Abend · ohne Kalzium",purpose:"Testosteron, Immun",imp:3,dose:w=>"15–25 mg"},
+ {n:"Zink",cat:"Mineralien",timing:"Abend · ohne Kalzium",purpose:"Immun, bei Mangel Testosteron",imp:3,dose:w=>"10–15 mg"},
  {n:"Koffein",cat:"Stimulanzien",timing:"Pre · 30–45 min",purpose:"Leistung, Fokus",imp:3,dose:w=>Math.round(clamp(w*3,100,400))+" mg"},
  {n:"L-Citrullin Malat",cat:"Pump",timing:"Pre · 40 min",purpose:"Pump, Ausdauer",imp:2,dose:w=>"6–8 g"},
  {n:"Beta-Alanin",cat:"Ausdauer",timing:"Täglich",purpose:"Muskelausdauer",imp:2,dose:w=>"3–5 g"},
@@ -3199,7 +3200,7 @@ function coachTips(){
   const isToday=curDate===todayStr(),hour=new Date().getHours(),z=performanceZones();
   if(!dd.training.length)tips.push(["Trainingsfenster",`Dein Kraftfenster heute: ${fmtHM(z.train[0])}–${fmtHM(z.train[1])} (höchste Leistungsfähigkeit).`]);
   if(isToday&&hour<11)tips.push(["Morgenlicht","5–10 min Tageslicht in der ersten Stunde verankert Wachheit & Schlaf."]);
-  if(isToday&&hour<10&&dd.stim.caffeine>0)tips.push(["Koffein-Timing","Erst 90–120 min nach dem Aufwachen. Das verhindert das Tief am Nachmittag."]);
+  if(isToday&&hour<10&&dd.stim.caffeine>0)tips.push(["Koffein-Timing","Trink die letzte Tasse mindestens 9 h vor dem Schlaf. Bei 200 mg oder mehr sind es 13 h."]);
   if(s.rec&&s.rec<55)tips.push(["Recovery","Niedrig: heute eher Deload, Zone-2-Cardio oder NSDR statt einer harten Einheit."]);
   const mi=microTotal(curDate);const low=MICROS.filter(m=>{if(m.noRef)return false;const a=num(mi[m.k]);return a>0&&a<m.dri*0.6});
   if(low.length)tips.push(["Mikros",`Lücken: ${low.slice(0,4).map(m=>m.n).join(", ")}.`]);
@@ -3387,7 +3388,8 @@ window.curveSelect=k=>{_curveSel=(_curveSel===k)?null:k;const el=document.getEle
    Ernaehrung rund ums Krafttraining nach ISSN-Positionen (Kerksick 2017,
    Jaeger 2017): kohlenhydratreiche Hauptmahlzeit 2-3 h vorher, ~0,4 g/kg
    Protein je Mahlzeit, proteinreiche Mahlzeit innerhalb ~2 h danach. Koffein
-   fruehestens 90 min nach dem Aufwachen, spaetestens ~9 h vor dem Schlaf;
+   spaetestens ~9 h vor dem Schlaf (Gardiner 2023: 107 mg 8,8 h, 217,5 mg 13,2 h; Warten nach dem
+   Aufwachen hat keinen Beleg, PMC10930107);
    letzte grosse Mahlzeit >= 3 h vor dem Schlaf; Licht 2 h vorher dimmen. */
 function dayPlan(){
   const z=performanceZones(),em=energyModel(),need=sleepNeedCalc(curDate)||8,ch=chronoInfo(curDate);
@@ -3398,7 +3400,6 @@ function dayPlan(){
   const it=[];const add=(t,l,d)=>{let x=t;if(x<wk)x+=24;it.push({t:x,l,d});};
   add(wk,em.est.wake?'Aufstehen (gewohnte Zeit)':'Aufgewacht',sleptM?fmtH(slept)+' geschlafen'+(debt>0.5?` — ${fmtH(debt)} unter Bedarf`:''):'Schlaf noch nicht erfasst — die Kurve nimmt an, dass du ausgeschlafen bist.');
   add(q(wk+0.25),'10 min Tageslicht','Morgenlicht stellt die innere Uhr und macht wacher.');
-  add(q(wk+1.5),'Koffein ab jetzt','Vorher dämpft es nur die natürliche Morgen-Wachheit.');
   z.work.forEach(w=>add(w[0],'Fokusarbeit bis '+fmtHM(w[1]),'Hochphase der Kurve — die wichtigste Aufgabe zuerst.'));
   // Tief der Kurve zwischen Vormittag und Training: Pause bzw. Power-Nap
   let lo=null;for(let x=wk+4;x<=Math.min(g0-1,bed-4);x+=0.25){const v=em.at(x%24);if(v!=null&&(!lo||v<lo.v))lo={x,v};}
@@ -3410,7 +3411,7 @@ function dayPlan(){
   const post=q(g1+0.5),lastBig=q(bed-3);
   if(lastBig-post<2)add(post,'Proteinreiche Mahlzeit — die letzte große',`~${pP} g Protein plus Kohlenhydrate; danach nur Kleinigkeiten (schützt den Tiefschlaf).`);
   else{add(post,'Proteinreiche Mahlzeit',`~${pP} g Protein plus Kohlenhydrate zum Auffüllen.`);add(lastBig,'Letzte große Mahlzeit','Danach nur noch Kleinigkeiten — schützt den Tiefschlaf.');}
-  add(q(bed-9),'Koffein-Stopp','Koffein wirkt 8–10 h nach.');
+  add(q(bed-9),'Koffein-Stopp','Eine Tasse (100 mg) stört ab jetzt den Schlaf. Bei 200 mg oder mehr hör 13 h vorher auf.');
   add(q(bed-2),'Licht dimmen, Bildschirme weg','Melatonin kann steigen.');
   add(bed,'Schlafen gehen',`Für ${fmtH(em.needT)} Schlaf bis ${fmtHM(wkHab)} (Bedarf heute Nacht).`);
   return it.sort((a,b)=>a.t-b.t);
@@ -3862,12 +3863,12 @@ const AGE_M=[
  {key:'cons',name:'Schlaf-Konsistenz', unit:'%', dir:'up', lo:40, hi:100, pts:[[50,_aY(1.25)],[80,0]], src:'Windred 2024'},
  // Lee 2022 (Circulation 146:523): moderat 150-299 min HR 0,80, 300-599 HR 0,74 (gegen 0)
  {key:'card',name:'Zone 1–3', unit:' min/Wo', dir:'up', lo:0, hi:400, pts:[[0,_aY(1/0.80)],[150,0],[300,_aY(0.74/0.80)]], src:'Lee 2022'},
- // Lee 2022: intensiv 75-149 min HR 0,81, 150-299 HR 0,71
- {key:'z45', name:'Zone 4–5', unit:' min/Wo', dir:'up', lo:0, hi:200, pts:[[0,_aY(1/0.81)],[75,0],[150,_aY(0.71/0.81)]], src:'Lee 2022'},
+ // Lee 2022 (PubMed 35876019): intensiv 75-149 min 19 % weniger Sterblichkeit, 150-299 min 21-23 % -> HR 0,78
+ {key:'z45', name:'Zone 4–5', unit:' min/Wo', dir:'up', lo:0, hi:200, pts:[[0,_aY(1/0.81)],[75,0],[150,_aY(0.78/0.81)]], src:'Lee 2022'},
  // Momma 2022 (BJSM 56:755): hoechste Senkung 10-17 % bei 30-60 min/Woche -> HR 0,85
  {key:'str', name:'Krafttraining', unit:' min/Wo', dir:'up', lo:0, hi:120, pts:[[0,_aY(1/0.85)],[30,0]], src:'Momma 2022'},
- // Paluch 2022 (Lancet Public Health 7:e219): Quartile ~3500 / 7000 / 9000 / 10900 Schritte, HR 1 / 0,60 / 0,55 / 0,47
- {key:'step',name:'Schritte', unit:'/Tag', dir:'up', lo:2000, hi:13000, pts:[[3500,_aY(1/0.60)],[7000,0],[9000,_aY(0.55/0.60)],[10900,_aY(0.47/0.60)]], src:'Paluch 2022'},
+ // Paluch 2022 (Lancet Public Health 7:e219, PubMed 35247352): Mediane der Quartile 3553 / 5801 / 7842 / 10901 Schritte, HR 1 / 0,60 / 0,55 / 0,47
+ {key:'step',name:'Schritte', unit:'/Tag', dir:'up', lo:2000, hi:13000, pts:[[3550,_aY(1/0.60)],[5800,0],[7840,_aY(0.55/0.60)],[10900,_aY(0.47/0.60)]], src:'Paluch 2022'},
  // Kodama 2009 (JAMA 301:2024): HR 0,87 je MET (3,5 ml/kg/min); Break-even = Mitte "Mittel" deiner Alters-/Geschlechtsnorm
  {key:'vo2', name:'VO₂max', unit:' ml/kg/min', dir:'up', lo:25, hi:65, rel:'vo2', perUnit:AGE_K*Math.log(0.87)/3.5, cap:6, src:'Kodama 2009'},
  // Zhang 2016 (CMAJ 188:E53): HR 1,09 je +10 bpm; Break-even 60 bpm
@@ -5805,7 +5806,7 @@ const FOOD_CITES={
   procmeat:{t:'Verarbeitetes Fleisch: von der WHO als Gruppe-1-Karzinogen eingestuft — je 50 g/Tag rund +18 % Darmkrebsrisiko.',u:'https://www.who.int/news-room/questions-and-answers/item/cancer-carcinogenicity-of-the-consumption-of-red-meat-and-processed-meat'},
   trans:{t:'Transfette / teilgehärtete Fette heben LDL, senken HDL und erhöhen das Herz-Kreislauf-Risiko (Harvard T.H. Chan School of Public Health).',u:'https://nutritionsource.hsph.harvard.edu/what-should-you-eat/fats-and-cholesterol/types-of-fat/transfats/'},
   seedoil:{t:'Samenöle: Die (kontroverse) Oxidierte-Linolsäure-Hypothese verknüpft stark erhitzte Omega-6-Öle mit Herzkrankheit. Zur Einordnung: große Reviews sehen Linolsäure eher neutral bis günstig — hier bewusst nach deiner Präferenz vorsichtig gewichtet.',u:'https://pmc.ncbi.nlm.nih.gov/articles/PMC6196963/'},
-  soy:{t:'Soja-Isoflavone sind Phytoöstrogene; Einzel-Fallberichte beschreiben Hormoneffekte bei Männern bei sehr hohem Konsum. Zur Einordnung: die Meta-Analyse Reed 2021 (41 Studien, 1753 Männer) fand keinen Effekt auf Testosteron — hier bewusst nach deiner Präferenz vorsichtig gewichtet.',u:'https://r.jordan.im/download/soy/reed2021.pdf'},
+  soy:{t:'Soja-Isoflavone sind Phytoöstrogene; Einzel-Fallberichte beschreiben Hormoneffekte bei Männern bei sehr hohem Konsum. Zur Einordnung: die Meta-Analyse Reed 2021 (41 Studien, 1753 Männer) fand keinen Effekt auf Testosteron oder Östrogen. Der Abzug ist also nur deine Vorliebe, kein Befund.',u:'https://pubmed.ncbi.nlm.nih.gov/33383165/'},
   omega3:{t:'Fetter Fisch liefert Omega-3 (EPA/DHA): entzündungshemmend und herzschützend (American Heart Association).',u:'https://www.ahajournals.org/doi/10.1161/CIRCULATIONAHA.119.040331'},
   pom:{t:'Granatapfel-Polyphenole: eine kleine Studie zeigte höheren Speichel-Testosteronspiegel und bessere Stimmung (schwache Evidenz).',u:'https://www.endocrine-abstracts.org/ea/0028/ea0028p313'},
   lowcarb:{t:'Kohlenhydratarme Ernährung: Meta-Analysen zeigen bessere Blutzucker- und Triglyceridwerte.',u:'https://link.springer.com/article/10.1186/s13098-025-01890-7'},
@@ -5843,14 +5844,14 @@ function _philAdjust(cat,phil,m){
 }
 // Additive Ebene: Anti-Nährstoffe & Zusätze (Malus) + nährstoffdichte Extras (Bonus). Jeweils stärkster Treffer zählt.
 const FOOD_MODS=[
-  {re:/\bbier\b|\bwein\b|wodka|vodka|whisk|schnaps|alkohol|likör|cocktail|aperol|\bgin\b|\brum\b|sekt|prosecco/i,d:-2,why:'Alkohol — Zellgift, bremst Schlaf, Regeneration & Hormonhaushalt.',cite:{t:'Alkohol: schon moderate Mengen verschlechtern Schlafqualität, Erholung und Testosteron.',u:'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6801009/'}},
-  {re:/carrageen|polysorbat|maltodextrin|glutamat|geschmacksverstärker|farbstoff|\be\d{3}\b/i,d:-1,why:'Emulgatoren/Zusatzstoffe — können die Darmbarriere reizen.',cite:{t:'Emulgatoren (Carrageen, Polysorbat-80): Human- & Tierdaten zeigen Störung von Darmbarriere/Mikrobiom.',u:'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4910713/'}},
+  {re:/\bbier\b|\bwein\b|wodka|vodka|whisk|schnaps|alkohol|likör|cocktail|aperol|\bgin\b|\brum\b|sekt|prosecco/i,d:-2,why:'Alkohol — Zellgift, bremst Schlaf, Regeneration & Hormonhaushalt.',cite:{t:'Alkohol senkt die nächtliche Erholung (HRV) schon ab kleinen Mengen, bei viel Alkohol um rund 39 Punkte (Pietilä 2018).',u:'https://pubmed.ncbi.nlm.nih.gov/29549064/'}},
+  {re:/carrageen|polysorbat|maltodextrin|glutamat|geschmacksverstärker|farbstoff|\be\d{3}\b/i,d:-1,why:'Emulgatoren und Zusatzstoffe können die Darmflora stören.',cite:{t:'Der Emulgator CMC senkte in einer kleinen Studie an 16 Menschen die Vielfalt der Darmflora (Chassaing 2022). Zu anderen Zusatzstoffen gibt es vor allem Tierdaten.',u:'https://pubmed.ncbi.nlm.nih.gov/34774538/'}},
   {re:/weizen|weizenmehl|weißmehl|weißbrot|toastbrot|vollkornbrot|roggenbrot|mischbrot|brötchen|semmel|baguette|brezel|croissant|\bpita\b|\bnaan\b|nudel|\bpasta\b|spätzle|knödel|gerste|roggen|dinkel|emmer|einkorn|grünkern|\bmalz\b|seitan|gluten|gliadin|couscous|bulgur|cracker|zwieback|\bpizza\b|teigwaren/i,d:-1,why:'Gluten & sein Protein Gliadin — können über Zonulin die Magen-/Darmschleimhaut durchlässiger machen und reizen; dazu hohe glykämische Last. (Sauerteig ist durch Fermentation gliadin-ärmer und ausgenommen.)',cite:{t:'Gliadin erhöht Zonulin und damit die Durchlässigkeit der Darmbarriere (Fasano); relevant bei Zöliakie & Nicht-Zöliakie-Weizensensitivität.',u:'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3384703/'}},
-  {re:/spinat|mangold|rhabarber|rote.?bete|\bbeete\b|schokolade|kakao|cashew/i,d:-1,why:'Hoher Oxalatgehalt — bindet Kalzium, kann Nieren belasten. Kochen/Abgießen senkt ihn.',cite:{t:'Oxalate binden Kalzium; relevant v.a. bei Nierenstein-Neigung. Kochen reduziert den Gehalt.',u:'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6088424/'}},
-  {re:/leber\b|leberwurst|\bherz\b|niere\b|innerei|\bbries\b|organfl/i,d:1,why:'Innereien — extrem nährstoffdicht (Vitamin A, B12, Eisen, Cholin, Kupfer).',cite:{t:'Organfleisch gehört zu den nährstoffdichtesten Lebensmitteln überhaupt.',u:'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7231599/'}},
+  {re:/spinat|mangold|rhabarber|rote.?bete|\bbeete\b|schokolade|kakao|cashew/i,d:-1,why:'Hoher Oxalatgehalt — bindet Kalzium, kann Nieren belasten. Kochen/Abgießen senkt ihn.',cite:{t:'Wichtig vor allem bei Neigung zu Nierensteinen. Kochen in Wasser senkt lösliches Oxalat um 30 bis 87 % (Chai 2005).',u:'https://pubmed.ncbi.nlm.nih.gov/15826055/'}},
+  {re:/leber\b|leberwurst|\bherz\b|niere\b|innerei|\bbries\b|organfl/i,d:1,why:'Innereien — extrem nährstoffdicht (Vitamin A, B12, Eisen, Cholin, Kupfer).',cite:{t:'Innereien liefern von allen Lebensmitteln die meisten knappen Mikronährstoffe je Portion (Beal 2022).',u:'https://pubmed.ncbi.nlm.nih.gov/35321287/'}},
   {re:/sauerkraut|kimchi|\bkefir\b|\bnatto\b|fermentiert|\bmiso\b|kombucha|joghurt|yogurt|\bskyr\b|ayran|\bkwass?\b/i,d:2,why:'Fermentiert & probiotisch — fördert Darmflora, Verdauung und die Schleimhaut, senkt Entzündungsmarker.',cite:{t:'Fermentierte Lebensmittel erhöhen die Mikrobiom-Vielfalt & senken Entzündungsmarker (Stanford 2021).',u:'https://www.cell.com/cell/fulltext/S0092-8674(21)00754-6'}},
   {re:/weiderind|grass.?fed|\bwild\b|freiland|weidehaltung/i,d:1,why:'Weide/Wild — besseres Omega-3/6-Verhältnis, mehr Mikronährstoffe.',cite:{t:'Weidehaltung/Wild: günstigeres Fettsäureprofil (mehr Omega-3, CLA) als Getreidemast.',u:'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2846864/'}},
-  {re:/knochenbrühe|bone.?broth|kollagen|gelatine/i,d:1,why:'Knochenbrühe/Kollagen — Glycin & Bausteine für Gelenke und Bindegewebe.',cite:{t:'Kollagen/Glycin unterstützt Bindegewebe, Gelenke und Schlaf.',u:'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6835901/'}},
+  {re:/knochenbrühe|bone.?broth|kollagen|gelatine/i,d:1,why:'Knochenbrühe und Kollagen liefern Bausteine für Sehnen und Bindegewebe.',cite:{t:'Kollagen-Peptide mit Training verbesserten Sehnenform und fettfreie Masse. Die Sicherheit der Belege ist niedrig bis mittel (Bischof 2024).',u:'https://pubmed.ncbi.nlm.nih.gov/39060741/'}},
 ];
 // Verarbeitete Snack-/Fertigformen — auch wenn die Zutat gut ist, ist das Produkt industriell verarbeitet
 const PROCESSED_RE=/waffel|cracker|\bchips\b|\briegel|müsliriegel|proteinrieg|\bflake|cornflake|\bpops?\b|puffs?|knusper|\bsnack|fertig|instant|extrudiert|\bsticks?\b|crouton|zwieback|\bkeks|cookie|gebäck|pulver|geröstet/i;
@@ -6602,20 +6603,20 @@ const HP_ITEMS=[
  // ── Schlaf ──
  {id:"sleepreg",cat:"Schlaf",n:"Konstante Schlafzeiten",ev:"stark",why:"Tiefster Hebel überhaupt",detail:"Gleiche Schlaf-/Wachzeit ±30 min, auch am Wochenende."},
  {id:"light",cat:"Schlaf",n:"Morgenlicht",ev:"stark",why:"Circadian-Anker, Wachheit, Schlafdruck",detail:"5–10 min Tageslicht (bewölkt 10–20 min) in der 1. Stunde nach dem Aufwachen, ohne Sonnenbrille."},
- {id:"caffeine",cat:"Schlaf",n:"Koffein-Timing",ev:"solide",why:"Adenosin, Nachmittags-Crash vermeiden",detail:"Erst 90–120 min nach dem Aufwachen; letzte Tasse ~8–10 h vor dem Schlaf."},
- {id:"sunset",cat:"Schlaf",n:"Abendlicht ansehen",ev:"moderat",why:"Circadian-Verankerung abends",detail:"Sonnenuntergangslicht ansehen — stärkt den Tag-Nacht-Kontrast."},
- {id:"nobed",cat:"Schlaf",n:"Bildschirm/Licht abends runter",ev:"solide",why:"Melatonin, Einschlafen",detail:"Helles/blaues Licht 2–3 h vor Schlaf meiden, Lichter dimmen."},
- {id:"cool",cat:"Schlaf",n:"18° kühler Raum",ev:"solide",why:"Kerntemperatur-Abfall fürs Einschlafen",detail:"~18–19 °C. Der Körper muss 1–3 °C abkühlen, um ein- und durchzuschlafen."},
+ {id:"caffeine",cat:"Schlaf",n:"Koffein-Timing",ev:"solide",why:"Schützt Schlafdauer und Tiefschlaf",detail:"Letzte Tasse (100 mg) mindestens 9 h vor dem Schlaf. Bei 200 mg oder mehr 13 h vorher (Gardiner 2023)."},
+ {id:"sunset",cat:"Schlaf",n:"Abendlicht ansehen",ev:"schwach",why:"Tag-Nacht-Kontrast",detail:"Geh abends kurz ins Tageslicht. Der Nutzen ist kaum untersucht."},
+ {id:"nobed",cat:"Schlaf",n:"Bildschirm/Licht abends runter",ev:"solide",why:"Melatonin, Einschlafen",detail:"Dimm das Licht 2 bis 3 h vor dem Schlaf (Brown 2022). Für Bildschirme allein ist der Schaden bei Erwachsenen nicht gesichert."},
+ {id:"cool",cat:"Schlaf",n:"Kühler Raum",ev:"moderat",why:"Der Körper kühlt zum Einschlafen ab",detail:"Etwa 18 bis 20 °C. Frierst du, stell es wärmer: Eine feste Grenze ist nicht belegt."},
  {id:"dark",cat:"Schlaf",n:"Vollständige Dunkelheit",ev:"solide",why:"Melatonin, Tiefschlaf",detail:"Raum komplett abdunkeln — selbst schwaches Licht bremst Melatonin & Tiefschlaf."},
  {id:"mask",cat:"Schlaf",n:"Schlafmaske",ev:"moderat",why:"Dunkelheit sicherstellen",detail:"Wenn der Raum nicht 100 % abdunkelbar ist — Maske für maximale Dunkelheit."},
  {id:"nofood",cat:"Schlaf",n:"Kein Essen 2–3 h vor dem Schlaf",ev:"solide",why:"Tiefschlaf, Verdauung, Glukose",detail:"Letzte größere Mahlzeit früh — späte Mahlzeiten stören Tiefschlaf & nächtliche Glukose."},
  // ── Erholung & Stress ──
- {id:"breath",cat:"Erholung & Stress",n:"Breathwork",ev:"moderat",why:"Stress runter, Fokus, HRV",detail:"5 min: physiologische Seufzer / Box-Breathing / Cyclic Sighing zur Beruhigung."},
- {id:"heat",cat:"Erholung & Stress",n:"Sauna / Hitze",ev:"solide",why:"Herz-Kreislauf, Mortalität, Recovery",detail:"~57–80 °C, mehrmals/Woche; ideal an Ruhetagen (Finnische Kohorten)."},
- {id:"cold",cat:"Erholung & Stress",n:"Kälte-Exposition",ev:"schwach",why:"Dopamin, Wachheit, Resilienz",detail:"1–3 min kalte Dusche / Eisbad; nicht direkt nach Krafttraining (bremst Hypertrophie)."},
+ {id:"breath",cat:"Erholung & Stress",n:"Breathwork",ev:"moderat",why:"Stress runter, Fokus, HRV",detail:"5 min zyklisches Seufzen: zweimal ein, lang aus. Das hob die Stimmung im Vergleich am meisten (Balban 2023)."},
+ {id:"heat",cat:"Erholung & Stress",n:"Sauna / Hitze",ev:"solide",why:"Herz-Kreislauf, Mortalität, Recovery",detail:"Rund 80 °C, über 19 min, 4- bis 7-mal pro Woche war am günstigsten (Laukkanen 2015). Es ist ein Zusammenhang, kein Beweis."},
+ {id:"cold",cat:"Erholung & Stress",n:"Kälte-Exposition",ev:"schwach",why:"Wachheit, Stressgefühl",detail:"1 bis 3 min kalt duschen. Nicht direkt nach dem Krafttraining. Die Belege sind dünn (Cain 2025)."},
  {id:"hydrate",cat:"Erholung & Stress",n:"Hydration + Elektrolyte",ev:"solide",why:"Leistung, Fokus",detail:"Wasser + Natrium/Kalium/Magnesium, v.a. morgens und ums Training."},
  {id:"theanine",cat:"Erholung & Stress",n:"L-Theanin",ev:"schwach",why:"Ruhiger Fokus / Einschlafen",detail:"100–200 mg mit Koffein oder vor dem Schlaf."},
- {id:"nsdr",cat:"Erholung & Stress",n:"NSDR / Yoga Nidra",ev:"moderat",why:"Dopamin, mentale Regeneration, Stress runter",detail:"10–20 min geführte Tiefenentspannung — füllt Dopamin & Fokus auf, ersetzt kein Nickerchen."}
+ {id:"nsdr",cat:"Erholung & Stress",n:"NSDR / Yoga Nidra",ev:"moderat",why:"Entspannung, Stress runter",detail:"10 bis 20 min geführte Entspannung. Sie ersetzt keinen Schlaf."}
 ];
 // Cardio der Woche: geloggte Minuten ODER Zone-2-Minuten, die das Band in
 // Einheiten erkannt hat — je Tag das Hoehere, nie beides addiert.
@@ -6624,7 +6625,7 @@ function cardioWeekAt(d){const ref=dayDate(d||curDate),mon=weekStartMon(ref),rs=
 function cardioWeek(){return cardioWeekAt(curDate)}
 function cardio7At(d){const ref=dayDate(d||curDate);let m=0;for(let i=0;i<7;i++){const x=new Date(ref);x.setDate(ref.getDate()-i);const dd=S.days[todayStr(x)];if(dd)m+=cardioDayMin(dd);}return m;}
 // Gewichte nach Evidenzstärke × Effektgröße: stark (Schlaf/Licht/Cardio) > solide > moderat > schwach
-const HP_WEIGHTS={sleepreg:10,light:9,nobed:6,cool:6,dark:6,heat:6,nofood:6,caffeine:5,hydrate:5,breath:5,nsdr:5,sunset:4,cold:4,mask:3,theanine:3};
+const HP_WEIGHTS={sleepreg:10,light:9,nobed:6,cool:5,dark:6,heat:6,nofood:6,caffeine:5,hydrate:5,breath:5,nsdr:4,sunset:2,cold:3,mask:3,theanine:3};
 // Effektivität 1–5 aus dem Gewicht (5 = stärkster Einfluss auf den Basic Score)
 function hpLevel(w){return Math.max(1,Math.min(5,Math.round((w||0)/2)));}
 const CUSTOM_BASIC_W=1.5;
@@ -8994,7 +8995,7 @@ const PROTOCOL=[
  {n:"Kreatin Monohydrat",key:"kreatin",why:"Kraft, Power, Kognition",dose:"3–5 g",when:"egal, täglich",freq:"täglich"},
  {n:"L-Theanin",key:"theanin",why:"ruhiger Fokus, Einschlafen",dose:"100–200 mg",when:"mit Koffein od. vor Schlaf",freq:"n. Bedarf"},
  {n:"Morgenlicht",why:"Circadian-Anker, Wachheit, Schlafdruck",dose:"5–10 min Tageslicht (bewölkt länger)",when:"30–60 min nach Aufwachen",freq:"täglich"},
- {n:"Koffein-Timing",why:"Adenosin-Aufbau, Nachmittags-Crash vermeiden",dose:"90–120 min nach dem Aufwachen; Cutoff ~10 h vor Schlaf",when:"spätvormittags",freq:"täglich"},
+ {n:"Koffein-Timing",why:"Schützt Schlafdauer und Tiefschlaf",dose:"Letzte Tasse 9 h vor dem Schlaf, bei 200 mg oder mehr 13 h vorher",when:"vormittags",freq:"täglich"},
  {n:"Zone-2 Cardio",why:"Mitochondrien, Herz, Recovery",dose:"150–200 min/Woche locker",when:"verteilt",freq:"wöchentlich"}
 ];
 function protocolHTML(){
@@ -9046,16 +9047,16 @@ function tilesByTiming(list,dayKey){
 // r()-Helfer: Grund-Chip hinzufügen
 const R=(arr,t,c)=>{arr.push({t,c});};
 const SUPP_KB=[
- {k:"vitd",n:"Vitamin D3 + K2",sex:"any",ev:"stark",dose:"2000–4000 IU",timing:"Morgen",food:"mit Fett",purpose:"Hormone, Immun, Knochen",mech:"K2 lenkt Kalzium in Knochen statt Gefäße; D-Rezeptor(VDR)-abhängig. Braucht Magnesium zur Aktivierung.",base:4,
+ {k:"vitd",n:"Vitamin D3 + K2",sex:"any",ev:"solide",dose:"2000–4000 IU",timing:"Morgen",food:"mit Fett",purpose:"Knochen, Immun (bei Mangel)",mech:"Sicher wirksam bei einem Mangel. Ohne Mangel ist der Nutzen klein. Auf Testosteron wirkt es nicht. Der Zusatz K2 schützt die Gefäße nicht nachweislich.",base:4,
   rule:c=>{let a=0,r=[];if(bloodStat("vitd")==="low"){a+=1;R(r,"Blut: Vitamin D niedrig","red");}if(microDef("vitd")>0.15){a+=1;R(r,"Ernährung: Lücke","amber");}if(methVar("VDR")){a+=1;R(r,"VDR-Variante → höherer Bedarf","purple");}return{a,r};}},
- {k:"omega",n:"Omega-3 (EPA/DHA)",sex:"any",ev:"stark",dose:"2–3 g Fischöl · Ziel ≥1 g EPA + ≥0,5 g DHA",timing:"Mittag",food:"zur Mahlzeit",purpose:"Herz, Hirn, Entzündung senken",mech:"Senkt Entzündung/Triglyceride & hebt den Omega-3-Index. Achte aufs EPA/DHA-Verhältnis: EPA v.a. entzündungshemmend/Stimmung, DHA fürs Gehirn. Braucht Vitamin␣E als Oxidationsschutz.",base:4,
+ {k:"omega",n:"Omega-3 (EPA/DHA)",sex:"any",ev:"stark",dose:"2–3 g Fischöl · Ziel ≥1 g EPA + ≥0,5 g DHA",timing:"Mittag",food:"zur Mahlzeit",purpose:"Herz, Hirn, Entzündung senken",mech:"Senkt Entzündung/Triglyceride & hebt den Omega-3-Index. Achte aufs EPA/DHA-Verhältnis: EPA v.a. entzündungshemmend/Stimmung, DHA fürs Gehirn. Braucht Vitamin E als Oxidationsschutz.",warn:"In Studien stieg das Risiko für Vorhofflimmern, über 1 g EPA/DHA pro Tag am stärksten. Kläre Mengen über 1 g mit einem Arzt, wenn du Rhythmusstörungen hast.",base:4,
   rule:c=>{let a=0,r=[];if(bloodStat("crp")==="high"){a+=1;R(r,"hs-CRP erhöht","red");}if(bloodStat("omega")==="low"){a+=1;R(r,"Omega-3-Index niedrig","red");}if(bloodStat("tri")==="high"){a+=1;R(r,"Triglyceride hoch","amber");}return{a,r};}},
- {k:"mag",n:"Magnesium-Bisglycinat",sex:"any",ev:"solide",timing:"Abend",food:"",purpose:"Schlaf, Muskel, Insulin, Nerven",mech:"Gut verträgliche, hoch bioverfügbare Form; beruhigt. Cofaktor für 300+ Enzyme & Vitamin-D-Aktivierung. Bei langsamer COMT hilft es der Katecholamin-Balance.",base:4,
+ {k:"mag",n:"Magnesium-Bisglycinat",sex:"any",ev:"solide",timing:"Abend",food:"",purpose:"Schlaf, Muskel, Insulin, Nerven",mech:"Gut verträgliche Form. Füllt einen Mangel auf. Für besseren Schlaf sind die Belege schwach.",base:4,
   rule:c=>{let a=0,r=[];if(bloodStat("mag")==="low"){a+=1;R(r,"Blut: Magnesium niedrig","red");}if(methVar("COMT")){a+=1;R(r,"COMT → Katecholamin-Balance","purple");}const sp=whoopLatestFor(curDate,"sleepPerf");if(sp!=null&&sp<75){a+=1;R(r,"Schlafleistung niedrig","amber");}return{a,r};}},
  {k:"magkomplex",n:"Magnesium-Komplex",sex:"any",ev:"solide",timing:"Abend",food:"",purpose:"Breite Abdeckung (mehrere Formen)",mech:"Mehrere Magnesium-Formen (z.B. Citrat, Malat, Bisglycinat) für breite Aufnahme über verschiedene Wege.",base:3,
   rule:c=>{let a=0,r=[];if(bloodStat("mag")==="low"){a+=1;R(r,"Blut: Magnesium niedrig","red");}return{a,r};}},
  {k:"magthreonat",n:"Magnesium-L-Threonat",sex:"any",ev:"moderat",dose:"1,5–2 g",timing:"Abend",food:"",purpose:"Gehirn, Schlaf, Kognition",mech:"Einzige Form, die die Blut-Hirn-Schranke gut passiert — für kognitiven/neurologischen Nutzen & tiefen Schlaf.",base:1},
- {k:"magcitrat",n:"Magnesium-Citrat",sex:"any",ev:"solide",dose:"200–400 mg",timing:"Abend",food:"",purpose:"Muskeln, Verdauung",mech:"Gut bioverfügbar, leicht abführend — günstig und hilfreich bei Verstopfung.",base:1},
+ {k:"magcitrat",n:"Magnesium-Citrat",sex:"any",ev:"solide",dose:"200–250 mg",timing:"Abend",food:"",purpose:"Muskeln, Verdauung",mech:"Gut verfügbar und leicht abführend. Hilft bei Verstopfung.",base:1},
  {k:"creatine",n:"Kreatin (Monohydrat)",sex:"any",ev:"stark",dose:"5 g",timing:"Morgen",food:"",purpose:"Kraft, Power & Kognition",mech:"Best belegtes Supplement für Kraft/Hypertrophie (~0,1 g je kg, kein Laden nötig). Höhere Dosen (5–10 g) unterstützen zusätzlich die Hirn-Energie — v.a. bei Schlafmangel/Stress.",base:4,
   rule:c=>{let a=0,r=[];if(["bulk","leanbulk","recomp","cut","aggrcut","leancut"].includes(c.goal)){a+=1;R(r,"Ziel: Muskel/Kraft","green");}const sp=whoopLatestFor(curDate,"sleepPerf");if(sp!=null&&sp<75){a+=1;R(r,"Schlaf niedrig → Hirn-Energie","amber");}return{a,r};}},
  // ── Methylierung (tief) ──
@@ -9066,25 +9067,25 @@ const SUPP_KB=[
  {k:"riboflavin",n:"Riboflavin (B2)",sex:"any",ev:"moderat",dose:"100–400 mg",timing:"Morgen",food:"",purpose:"MTHFR-Cofaktor",mech:"Direkter Cofaktor der MTHFR-Enzymfunktion — senkt Homocystein bei C677T unabhängig vom Folat-Status.",base:1,
   rule:c=>{let a=0,r=[];if(methVar("MTHFR_C677T")){a+=2;R(r,"MTHFR C677T","purple");}if(bloodStat("hcy")==="high"){a+=1;R(r,"Homocystein hoch","red");}return{a,r};}},
  // ── Blut-/bedarfsgetrieben ──
- {k:"iron",n:"Eisen (Bisglycinat)",sex:"any",ev:"solide",dose:"20–30 mg",timing:"Morgen",food:"mit Vitamin␣C, nicht mit Kaffee/Kalzium",purpose:"Energie, Sauerstofftransport",mech:"Nur bei nachgewiesenem Mangel supplementieren — sonst Überladung. Vitamin␣C steigert Aufnahme.",warn:"Nur bei niedrigem Ferritin.",base:1,
+ {k:"iron",n:"Eisen (Bisglycinat)",sex:"any",ev:"solide",dose:"20–30 mg",timing:"Morgen",food:"mit Vitamin C, nicht mit Kaffee/Kalzium",purpose:"Energie, Sauerstofftransport",mech:"Nur bei nachgewiesenem Mangel supplementieren — sonst Überladung. Vitamin C steigert Aufnahme.",warn:"Nur bei niedrigem Ferritin.",base:1,
   rule:c=>{let a=0,r=[];if(bloodStat("ferr")==="low"){a+=3;R(r,"Ferritin niedrig","red");}else if(bloodStat("ferr")==="high"){a-=2;R(r,"Ferritin hoch → meiden","amber");}if(c.sex==="f"){a+=1;R(r,"Bedarf ♀ (Menstruation)","blue");}return{a,r};}},
  {k:"zinc",n:"Zink + Kupfer",sex:"any",ev:"solide",dose:"15–25 mg Zink (+2 mg Kupfer)",timing:"Abend",food:"nicht mit Kalzium",purpose:"Immun, Testosteron, Haut",mech:"Baustein der Testosteronproduktion & Schilddrüsen-Umwandlung. Hohe Zinkgaben Kupfer ausbalancieren.",base:2,
   rule:c=>{let a=0,r=[];if(bloodStat("zinc")==="low"){a+=1;R(r,"Zink niedrig","red");}if(c.sex==="m"&&bloodStat("test")==="low"){a+=1;R(r,"Testosteron niedrig","amber");}return{a,r};}},
- {k:"selen",n:"Selen",sex:"any",ev:"moderat",dose:"100–200 mcg",timing:"Morgen",food:"",purpose:"Schilddrüse, Antioxidans",mech:"Cofaktor der T4→T3-Umwandlung; Teil des Glutathion-Systems.",base:1,
+ {k:"selen",n:"Selen",sex:"any",ev:"moderat",dose:"100–150 mcg",timing:"Morgen",food:"",purpose:"Schilddrüse, Antioxidans",mech:"Baustein der Schilddrüsenenzyme. Senkt bei Hashimoto ohne Schilddrüsenhormon die Antikörper.",base:1,
   rule:c=>{let a=0,r=[];if(bloodStat("tsh")==="high"||bloodStat("ft3")==="low"){a+=2;R(r,"Schilddrüse (TSH/fT3)","amber");}if(bloodStat("tpoab")==="high"){a+=1;R(r,"TPO-AK erhöht","red");}if(bloodStat("sel")==="low"){a+=1;R(r,"Selen niedrig","red");}return{a,r};}},
  {k:"vitc",n:"Vitamin C",sex:"any",ev:"moderat",dose:"500 mg",timing:"Morgen",food:"",purpose:"Antioxidans, Eisenaufnahme, Kollagen",mech:"Steigert Eisenaufnahme; Kollagen-Cofaktor.",base:1,
   rule:c=>{let a=0,r=[];if(bloodStat("vitc")==="low"){a+=1;R(r,"Vitamin C niedrig","red");}if(bloodStat("ferr")==="low"){a+=1;R(r,"unterstützt Eisenaufnahme","blue");}return{a,r};}},
  // ── Männer-spezifisch ──
- {k:"boron",n:"Bor (Boron)",sex:"m",ev:"moderat",dose:"6–10 mg",timing:"Morgen",food:"",purpose:"Freies Testosteron ↑",mech:"Senkt SHBG → mehr bioverfügbares Testosteron; senkt Östradiol (kleine Studien, 6–10 mg).",base:2,
+ {k:"boron",n:"Bor (Boron)",sex:"m",ev:"mut",dose:"3 mg",timing:"Morgen",food:"",purpose:"Testosteron (nicht belegt)",mech:"Eine Kontrollstudie an Kraftsportlern fand keinen Effekt auf Testosteron, Muskeln oder Kraft.",base:2,
   rule:c=>{let a=0,r=[];if(bloodStat("shbg")==="high"){a+=2;R(r,"SHBG hoch → freies T ↓","amber");}if(bloodStat("test")==="low"){a+=1;R(r,"Testosteron niedrig","amber");}if(["bulk","recomp"].includes(c.goal)){a+=1;R(r,"Ziel: Muskel/Kraft","green");}return{a,r};}},
- {k:"ashwa",n:"Ashwagandha (KSM-66)",sex:"any",ev:"solide",dose:"300–600 mg",timing:"Abend",food:"",purpose:"Stress ↓, Testosteron, Schlaf",mech:"Senkt Cortisol; hebt Testosteron bei gestressten Männern; verbessert Schlaf.",base:2,
+ {k:"ashwa",n:"Ashwagandha (KSM-66)",sex:"any",ev:"solide",dose:"300–600 mg",timing:"Abend",food:"",purpose:"Stress ↓, Testosteron, Schlaf",mech:"Senkt Stress und Cortisol. Testosteron und Schlaf bessern sich leicht.",warn:"In seltenen Fällen schädigt es die Leber. Stopp es bei gelber Haut oder dunklem Urin. Nicht bei Schilddrüsenerkrankung.",base:2,
   rule:c=>{let a=0,r=[];if(bloodStat("cortisol")==="high"){a+=2;R(r,"Cortisol hoch","amber");}if(c.sex==="m"&&bloodStat("test")==="low"){a+=1;R(r,"Testosteron niedrig","amber");}return{a,r};}},
- {k:"tongkat",n:"Tongkat Ali",sex:"m",ev:"moderat",dose:"200–400 mg",timing:"Morgen",food:"",purpose:"Testosteron, Libido",mech:"Kann freies Testosteron & Libido steigern (Eurycoma).",base:1,
+ {k:"tongkat",n:"Tongkat Ali",sex:"m",ev:"moderat",dose:"200–400 mg",timing:"Morgen",food:"",purpose:"Testosteron, Libido",mech:"Hob Testosteron in 5 kleinen Studien, vor allem bei niedrigem Ausgangswert.",base:1,
   rule:c=>{let a=0,r=[];if(bloodStat("test")==="low"){a+=2;R(r,"Testosteron niedrig","amber");}if(bloodStat("shbg")==="high"){a+=1;R(r,"SHBG hoch","amber");}return{a,r};}},
  // ── Frauen-spezifisch ──
- {k:"inositol",n:"Myo-Inositol",sex:"f",ev:"solide",dose:"2–4 g",timing:"Abend",food:"",purpose:"Insulin, Zyklus (PCOS)",mech:"Verbessert Insulinsensitivität; belegter Nutzen bei PCOS.",base:1,
+ {k:"inositol",n:"Myo-Inositol",sex:"f",ev:"moderat",dose:"2–4 g",timing:"Abend",food:"",purpose:"Insulin, Zyklus (PCOS)",mech:"Kann bei PCOS einige Stoffwechselwerte bessern. Die Belege sind begrenzt.",base:1,
   rule:c=>{let a=0,r=[];if(bloodStat("ins")==="high"||bloodStat("glu")==="high"){a+=2;R(r,"Insulin/Glukose hoch","amber");}return{a,r};}},
- {k:"b6f",n:"Vitamin B6 (P5P)",sex:"f",ev:"moderat",dose:"25–50 mg",timing:"Morgen",food:"",purpose:"PMS, Neurotransmitter",mech:"Kann PMS lindern; Serotonin/GABA-Cofaktor; Teil des Homocystein-Abbaus.",base:1,
+ {k:"b6f",n:"Vitamin B6 (P5P)",sex:"f",ev:"moderat",dose:"bis 10 mg",timing:"Morgen",food:"",purpose:"PMS, Neurotransmitter",mech:"Kann PMS lindern. Die Studien nutzten Mengen über der heutigen Obergrenze von 12 mg.",base:1,
   rule:c=>{let a=0,r=[];if(bloodStat("hcy")==="high"){a+=1;R(r,"Homocystein hoch","amber");}return{a,r};}},
  {k:"caldk",n:"Kalzium + D3",sex:"f",ev:"solide",dose:"500 mg Ca + D3",timing:"Abend",food:"nicht mit Eisen",purpose:"Knochendichte",mech:"Wichtig für Knochen, v.a. peri-/postmenopausal.",base:1,
   rule:c=>{let a=0,r=[];if(bloodStat("vitd")==="low"){a+=1;R(r,"Vitamin D niedrig","amber");}if(c.age>=45){a+=1;R(r,"Alter: Knochenschutz","blue");}return{a,r};}},
@@ -9093,57 +9094,57 @@ const SUPP_KB=[
   rule:c=>{let a=0,r=[];if(bloodStat("crp")==="high"){a+=2;R(r,"hs-CRP erhöht","red");}return{a,r};}},
  {k:"coq10",n:"CoQ10 (Ubiquinol)",sex:"any",ev:"moderat",dose:"100–200 mg",timing:"Mittag",food:"mit Fett",purpose:"Mitochondrien, Herz",mech:"Sinkt mit Alter & unter Statinen.",base:1,
   rule:c=>{let a=0,r=[];if(c.age>=45){a+=1;R(r,"Alter ≥45","blue");}if(bloodStat("ldl")==="high"||bloodStat("apob")==="high"){a+=1;R(r,"Lipide erhöht","amber");}return{a,r};}},
- {k:"glycine",n:"Glycin",sex:"any",ev:"moderat",dose:"3 g",timing:"Schlaf",food:"",purpose:"Schlafqualität",mech:"Senkt Körperkerntemperatur → schnelleres Einschlafen, mehr Tiefschlaf.",base:2,
+ {k:"glycine",n:"Glycin",sex:"any",ev:"moderat",dose:"3 g",timing:"Schlaf",food:"",purpose:"Schlafqualität",mech:"Kleine Studien zeigen besseren Schlaf mit 3 g vor dem Zubettgehen.",base:2,
   rule:c=>{let a=0,r=[];const sp=whoopLatestFor(curDate,"sleepPerf");if(sp!=null&&sp<75){a+=1;R(r,"Schlafleistung niedrig","amber");}return{a,r};}},
- {k:"theanine",n:"L-Theanin",sex:"any",ev:"moderat",dose:"100–200 mg",timing:"Morgen",food:"mit Koffein",purpose:"Ruhiger Fokus",mech:"Glättet Koffein, fördert Alpha-Wellen; bei langsamer COMT eher niedrig.",base:1,
+ {k:"theanine",n:"L-Theanin",sex:"any",ev:"moderat",dose:"100–200 mg",timing:"Morgen",food:"mit Koffein",purpose:"Ruhiger Fokus",mech:"Macht Koffein ruhiger. Der Effekt ist klein.",base:1,
   rule:c=>{let a=0,r=[];const st=day().stim;if(st&&num(st.caffeine)>=3){a+=1;R(r,"hoher Koffeinkonsum","blue");}return{a,r};}},
- {k:"taurine",n:"Taurin",sex:"any",ev:"moderat",timing:"Pre",food:"",purpose:"Ausdauer, Longevity",mech:"Zellschutz; Spiegel sinkt mit Alter.",base:1,
+ {k:"taurine",n:"Taurin",sex:"any",ev:"moderat",timing:"Pre",food:"",purpose:"Ausdauer",mech:"Verbessert die Ausdauer leicht. Dass der Spiegel mit dem Alter sinkt, hat sich 2025 nicht bestätigt.",base:1,
   rule:c=>{let a=0,r=[];if(c.age>=45){a+=1;R(r,"Alter ≥45","blue");}return{a,r};}},
  // ── Schlaf & Stress ──
- {k:"melatonin",n:"Melatonin",sex:"any",ev:"solide",timing:"Schlaf",food:"",purpose:"Einschlafen, Rhythmus",mech:"Niedrig dosiert (0,3–1 mg) stützt den Einschlafrhythmus — kein Dauerschlafmittel.",base:1},
- {k:"apigenin",n:"Apigenin",sex:"any",ev:"moderat",timing:"Schlaf",food:"",purpose:"Ruhe, Tiefschlaf",mech:"Kamille-Flavonoid, wirkt über GABA — fördert Einschlafen & Tiefschlaf.",base:1},
+ {k:"melatonin",n:"Melatonin",sex:"any",ev:"solide",timing:"Schlaf",food:"",purpose:"Einschlafen, Rhythmus",mech:"Verkürzt die Einschlafzeit. In Studien wirkte es am besten 3 h vor dem Schlaf. Fang niedrig an.",base:1},
+ {k:"apigenin",n:"Apigenin",sex:"any",ev:"mut",timing:"Schlaf",food:"",purpose:"Ruhe, Schlafqualität",mech:"Kamille besserte die Schlafqualität leicht. Für Apigenin allein fehlen Studien.",base:1},
  {k:"tryptophan",n:"L-Tryptophan",sex:"any",ev:"moderat",timing:"Schlaf",food:"",purpose:"Serotonin/Melatonin-Vorstufe",mech:"Vorstufe von Serotonin & Melatonin; abends für tieferen Schlaf.",base:1},
  // ── Kognition & Fokus ──
  {k:"ltyrosin",n:"L-Tyrosin",sex:"any",ev:"solide",timing:"Morgen",food:"nüchtern",purpose:"Fokus unter Stress/Schlafmangel",mech:"Dopamin/Noradrenalin-Vorstufe — puffert Leistung bei Stress & Schlafdefizit.",base:1,
   rule:c=>{let a=0,r=[];const sp=whoopLatestFor(curDate,"sleepPerf");if(sp!=null&&sp<75){a+=1;R(r,"Schlaf niedrig","amber");}return{a,r};}},
- {k:"alphagpc",n:"Alpha-GPC",sex:"any",ev:"solide",timing:"Morgen",food:"",purpose:"Acetylcholin, Fokus & Power",mech:"Cholinquelle für Acetylcholin — Fokus & leichte Leistungssteigerung.",base:1},
- {k:"rhodiola",n:"Rhodiola Rosea",sex:"any",ev:"moderat",timing:"Morgen",food:"nüchtern",purpose:"Anti-Fatigue, Stressresistenz",mech:"Adaptogen — senkt Erschöpfung, verbessert Stresstoleranz.",base:1},
+ {k:"alphagpc",n:"Alpha-GPC",sex:"any",ev:"moderat",timing:"Morgen",food:"",purpose:"Acetylcholin, Fokus & Power",mech:"Cholinquelle für Acetylcholin — Fokus & leichte Leistungssteigerung.",warn:"In einer großen Beobachtungsstudie hatten Nutzer rund 46 % mehr Schlaganfälle. Das beweist keine Ursache. Nimm es nicht dauerhaft.",base:1},
+ {k:"rhodiola",n:"Rhodiola Rosea",sex:"any",ev:"moderat",timing:"Morgen",food:"nüchtern",purpose:"Anti-Fatigue, Stressresistenz",mech:"Kann Ermüdung senken. Die Studien widersprechen sich.",base:1},
  {k:"bacopa",n:"Bacopa Monnieri",sex:"any",ev:"solide",timing:"Morgen",food:"mit Fett",purpose:"Langzeit-Gedächtnis",mech:"Verbessert Gedächtnis über Wochen (Ayurveda, gut belegt).",base:1},
  {k:"lionsmane",n:"Lion's Mane",sex:"any",ev:"moderat",timing:"Morgen",food:"",purpose:"Nervenwachstum (NGF), Fokus",mech:"Fördert NGF — kognitive Klarheit & Nervengesundheit.",base:1},
  // ── Longevity & Herz ──
- {k:"k2mk7",n:"Vitamin K2 (MK-7)",sex:"any",ev:"solide",timing:"Morgen",food:"mit Fett",purpose:"Kalziumlenkung, Gefäße & Knochen",mech:"Lenkt Kalzium in Knochen statt Arterien; Partner von Vitamin␣D.",base:2},
+ {k:"k2mk7",n:"Vitamin K2 (MK-7)",sex:"any",ev:"moderat",timing:"Morgen",food:"mit Fett",purpose:"Knochenstoffwechsel",mech:"Aktiviert Proteine, die Kalzium binden. In einer großen Studie bremste es die Verkalkung der Herzklappe nicht (AVADEC 2022).",base:2},
  {k:"resveratrol",n:"Resveratrol",sex:"any",ev:"moderat",timing:"Morgen",food:"mit Fett",purpose:"Gefäße, Longevity",mech:"Polyphenol, sirtuin-aktivierend; mit Fett aufnehmen.",base:1},
- {k:"nattokinase",n:"Nattokinase",sex:"any",ev:"moderat",timing:"Abend",food:"nüchtern",purpose:"Blut-Fließeigenschaften",mech:"Fibrinolytisch — unterstützt gesunde Durchblutung.",warn:"Nicht mit Blutverdünnern kombinieren.",base:1},
- {k:"astaxanthin",n:"Astaxanthin",sex:"any",ev:"moderat",timing:"Mittag",food:"mit Fett",purpose:"Antioxidans, Haut & Augen",mech:"Sehr starkes Carotinoid-Antioxidans; UV-/Augenschutz.",base:1},
- {k:"nmn",n:"NMN",sex:"any",ev:"mut",timing:"Morgen",food:"",purpose:"NAD⁺, Zellenergie",mech:"NAD⁺-Vorstufe; experimentell für Zellenergie/Longevity.",base:1,
+ {k:"nattokinase",n:"Nattokinase",sex:"any",ev:"mut",timing:"Abend",food:"nüchtern",purpose:"Blut-Fließeigenschaften",mech:"In einer Studie über 3 Jahre bremste es die Verdickung der Halsschlagader nicht.",warn:"Nicht mit Blutverdünnern kombinieren.",base:1},
+ {k:"astaxanthin",n:"Astaxanthin",sex:"any",ev:"moderat",timing:"Mittag",food:"mit Fett",purpose:"Antioxidans, Haut & Augen",mech:"Bessert Feuchtigkeit und Elastizität der Haut in kleinen Studien. Falten bleiben.",base:1},
+ {k:"nmn",n:"NMN",sex:"any",ev:"mut",timing:"Morgen",food:"",purpose:"NAD⁺, Zellenergie",mech:"Hebt NAD⁺. Zucker- und Fettwerte besserten sich in 8 Studien nicht.",base:1,
   rule:c=>{let a=0,r=[];if(c.age>=40){a+=1;R(r,"Alter ≥40","blue");}return{a,r};}},
  // ── Gelenke, Haut & Darm ──
- {k:"kollagen",n:"Kollagen-Peptide",sex:"any",ev:"solide",timing:"Morgen",food:"mit Vitamin␣C",purpose:"Haut, Sehnen, Gelenke",mech:"Typ-I/III-Peptide + Vitamin␣C — Haut & Bindegewebe.",base:1},
+ {k:"kollagen",n:"Kollagen-Peptide",sex:"any",ev:"moderat",timing:"Morgen",food:"mit Vitamin C",purpose:"Sehnen, Bindegewebe",mech:"Mit Training verbessert es Sehnenform und fettfreie Masse leicht. Der Effekt auf die Haut verschwindet in unabhängigen Studien.",base:1},
  {k:"msm",n:"MSM",sex:"any",ev:"moderat",timing:"Morgen",food:"",purpose:"Gelenke, Entzündung",mech:"Schwefelquelle — Gelenkkomfort & Entzündung.",base:1},
- {k:"glucosamin",n:"Glucosamin + Chondroitin",sex:"any",ev:"moderat",timing:"Morgen",food:"",purpose:"Gelenkknorpel",mech:"Knorpelbausteine — v.a. bei Gelenkbelastung.",base:1,
+ {k:"glucosamin",n:"Glucosamin + Chondroitin",sex:"any",ev:"moderat",timing:"Morgen",food:"",purpose:"Gelenkknorpel",mech:"Chondroitin lindert Knieschmerzen leicht. Die Kombination war nicht sicher besser als Placebo.",base:1,
   rule:c=>{let a=0,r=[];if(c.age>=40){a+=1;R(r,"Alter ≥40","blue");}return{a,r};}},
- {k:"probiotika",n:"Probiotika",sex:"any",ev:"solide",timing:"Abend",food:"nüchtern",purpose:"Darmflora, Immun",mech:"Multi-Stamm-Kulturen für Darmbarriere & Immunsystem.",base:1},
- {k:"glutamin",n:"L-Glutamin",sex:"any",ev:"moderat",timing:"Abend",food:"",purpose:"Darmbarriere, Regeneration",mech:"Treibstoff für Darmzellen; unterstützt Erholung.",base:1},
+ {k:"probiotika",n:"Probiotika",sex:"any",ev:"moderat",timing:"Abend",food:"nüchtern",purpose:"Darmflora, Immun",mech:"Wirkt je nach Stamm und Beschwerde. Bei Gesunden verändert es die Darmflora nicht messbar.",base:1},
+ {k:"glutamin",n:"L-Glutamin",sex:"any",ev:"mut",timing:"Abend",food:"",purpose:"Darmbarriere, Regeneration",mech:"Treibstoff für Darmzellen. Bei Sportlern zeigt eine Meta-Analyse keinen Effekt auf Leistung oder Körper.",base:1},
  // ── Blut & Mineralstoffe ──
  {k:"jod",n:"Jod",sex:"any",ev:"solide",timing:"Morgen",food:"",purpose:"Schilddrüse",mech:"Baustein der Schilddrüsenhormone; mit Selen kombinieren.",base:1,
   rule:c=>{let a=0,r=[];if(bloodStat("tsh")==="high"){a+=1;R(r,"TSH hoch","amber");}return{a,r};}},
  {k:"b12",n:"Methyl-B12",sex:"any",ev:"solide",timing:"Morgen",food:"",purpose:"Nerven, Energie, Blutbildung",mech:"Aktive B12-Form; wichtig bei pflanzenbetonter Ernährung.",base:1,
   rule:c=>{let a=0,r=[];if(bloodStat("b12")==="low"){a+=2;R(r,"B12 niedrig","red");}return{a,r};}},
  // ── Hormone & Testosteron ──
- {k:"maca",n:"Maca",sex:"any",ev:"moderat",timing:"Morgen",food:"",purpose:"Libido, Energie",mech:"Adaptogene Wurzel — Libido & Wohlbefinden.",base:1},
+ {k:"maca",n:"Maca",sex:"any",ev:"mut",timing:"Morgen",food:"",purpose:"Libido, Energie",mech:"Kann die Libido leicht steigern. Es gibt nur wenige kleine Studien.",base:1},
  // ── Vitamin D einzeln (falls K2 separat) ──
- {k:"vitd3",n:"Vitamin D3 (allein)",sex:"any",ev:"stark",dose:"2000–4000 IU",timing:"Morgen",food:"mit Fett",purpose:"Hormone, Immun, Knochen",mech:"Vitamin D3 ohne K2 — sinnvoll, wenn du K2 bereits separat nimmst. Braucht Magnesium zur Aktivierung.",base:3,
+ {k:"vitd3",n:"Vitamin D3 (allein)",sex:"any",ev:"solide",dose:"2000–4000 IU",timing:"Morgen",food:"mit Fett",purpose:"Knochen, Immun (bei Mangel)",mech:"Sicher wirksam bei einem Mangel. Ohne Mangel ist der Nutzen klein. Auf Testosteron wirkt es nicht.",base:3,
   rule:c=>{let a=0,r=[];if(bloodStat("vitd")==="low"){a+=1;R(r,"Blut: Vitamin D niedrig","red");}return{a,r};}},
  // ── Leber & Entgiftung ──
- {k:"nac",n:"NAC (N-Acetylcystein)",sex:"any",ev:"solide",dose:"600–1200 mg",timing:"Morgen",food:"nüchtern",purpose:"Glutathion, Leber, Atemwege",mech:"Direkte Vorstufe von Glutathion — unterstützt Leber-Entgiftung, Antioxidansstatus & Atemwege.",base:1},
+ {k:"nac",n:"NAC (N-Acetylcystein)",sex:"any",ev:"moderat",dose:"600–1200 mg",timing:"Morgen",food:"nüchtern",purpose:"Glutathion, Leber, Atemwege",mech:"Vorstufe von Glutathion. Eine Meta-Analyse fand keinen Nutzen für die sportliche Leistung. Hohe Mengen können den Magen reizen.",base:1},
  {k:"glutathion",n:"Glutathion (liposomal)",sex:"any",ev:"moderat",dose:"250–500 mg",timing:"Morgen",food:"",purpose:"Master-Antioxidans, Leber",mech:"Zentrales körpereigenes Antioxidans; liposomal deutlich besser bioverfügbar.",base:1},
  {k:"mariendistel",n:"Mariendistel (Silymarin)",sex:"any",ev:"moderat",dose:"200–400 mg",timing:"Mittag",food:"mit Fett",purpose:"Leberschutz",mech:"Silymarin schützt Leberzellen vor oxidativem Stress und fördert die Regeneration.",base:1},
  {k:"artischocke",n:"Artischockenextrakt",sex:"any",ev:"moderat",dose:"300–600 mg",timing:"Mittag",food:"",purpose:"Leber, Galle, Verdauung",mech:"Fördert Gallenfluss & Fettverdauung; leberunterstützend und cholesterinsenkend.",base:1},
  {k:"tudca",n:"TUDCA",sex:"any",ev:"moderat",dose:"250–500 mg",timing:"Abend",food:"",purpose:"Leber, Galle, Zellschutz",mech:"Gallensäure — schützt Leberzellen & unterstützt den Gallenfluss, v.a. unter Belastung (z.B. Kur).",base:1},
- {k:"dim",n:"DIM (Diindolylmethan)",sex:"any",ev:"moderat",dose:"100–200 mg",timing:"Morgen",food:"mit Fett",purpose:"Östrogen-Stoffwechsel",mech:"Aus Kreuzblütlern — fördert einen gesunden Östrogen-Abbau; relevant bei Östrogendominanz.",base:1},
+ {k:"dim",n:"DIM (Diindolylmethan)",sex:"any",ev:"mut",dose:"100–200 mg",timing:"Morgen",food:"mit Fett",purpose:"Östrogen-Stoffwechsel",mech:"Eine kleine Studie an Frauen fand keine Änderung im Östrogen-Abbau.",base:1},
  {k:"berberin",n:"Berberin",sex:"any",ev:"solide",dose:"500 mg 2–3×/Tag",timing:"Mittag",food:"zur Mahlzeit",purpose:"Blutzucker, Lipide",mech:"Aktiviert AMPK — senkt Blutzucker & verbessert Insulinsensitivität (Metformin-ähnlich).",base:1,
   rule:c=>{let a=0,r=[];if(bloodStat("ins")==="high"||bloodStat("glu")==="high"){a+=2;R(r,"Insulin/Glukose hoch","amber");}return{a,r};}},
- {k:"spermidin",n:"Spermidin",sex:"any",ev:"moderat",timing:"Morgen",food:"",purpose:"Autophagie, Longevity",mech:"Fördert Autophagie (Zell-Recycling); Longevity-Kandidat aus Weizenkeim.",base:1},
+ {k:"spermidin",n:"Spermidin",sex:"any",ev:"mut",timing:"Morgen",food:"",purpose:"Autophagie, Longevity",mech:"In einer Studie über 12 Monate besserte es das Gedächtnis älterer Menschen nicht.",base:1},
 ];
 const SUPP_MAP={};SUPP_KB.forEach(s=>SUPP_MAP[s.k]=s);
 // Untergruppen für Auswahl (kategorisiert)
@@ -9192,7 +9193,7 @@ const SUPP_DOSE={
   creatine:()=>'5 g/Tag',magthreonat:()=>'1,5–2 g',magcitrat:()=>'200–250 mg',vitd3:p=>{let iu=num(p.weight)>=95?5000:num(p.weight)>=75?4000:3000;return Math.min(4000,iu)+' IU';},
   nac:()=>'600–1200 mg',glutathion:()=>'250–500 mg',mariendistel:()=>'300 mg',artischocke:()=>'500 mg',tudca:()=>'250–500 mg',dim:()=>'150 mg',berberin:()=>'500 mg 2–3×',spermidin:()=>'1–5 mg',
   zinc:()=>'10–15 mg',
-  ashwa:()=>'600 mg',boron:()=>'10 mg',glycine:p=>(num(p.weight)>=90?'4 g':'3 g'),vitc:()=>'500 mg',
+  ashwa:()=>'600 mg',boron:()=>'3 mg',glycine:p=>(num(p.weight)>=90?'4 g':'3 g'),vitc:()=>'500 mg',
   iron:()=>bloodStat('ferr')==='low'?'25–30 mg':'nur bei Mangel',selen:()=>'150 mcg',b6f:()=>'bis 10 mg',tongkat:()=>'300 mg',curcumin:()=>'1 g',coq10:p=>(num(p.age)>=45?'200 mg':'100 mg'),
   melatonin:()=>'0,5 mg',apigenin:()=>'50 mg',tryptophan:()=>'1 g',ltyrosin:p=>Math.round(num(p.weight)*13/100)*100+' mg',alphagpc:()=>'300 mg',rhodiola:()=>'200 mg',bacopa:()=>'300 mg',lionsmane:()=>'1 g',
   k2mk7:()=>'180 mcg',resveratrol:()=>'250 mg',nattokinase:()=>'2000 FU',astaxanthin:()=>'8 mg',nmn:()=>'500 mg',
@@ -16815,7 +16816,7 @@ function _whoopSelfTestRun(){
   // 3e3) Bio-Alter / Pace of Aging: Jahre = 11,6 x ln(HR), Pace = 1 + 2 x (30 Tage - 6 Monate)
   try{
     const M=key=>AGE_M.find(m=>m.key===key);
-    ck('Bio-Alter: Wert am Ziel = 0 Jahre (7,5 h, 150 min Zone 1–3, 7000 Schritte)',_ageYears(M('dur'),7.5)===0&&_ageYears(M('card'),150)===0&&_ageYears(M('step'),7000)===0);
+    ck('Bio-Alter: Wert am Ziel = 0 Jahre (7,5 h, 150 min Zone 1–3, 5800 Schritte)',_ageYears(M('dur'),7.5)===0&&_ageYears(M('card'),150)===0&&_ageYears(M('step'),5800)===0);
     ck('Bio-Alter: 0 min Zone 1–3 = +2,6 J (Lee 2022, HR 0,80)',_ageYears(M('card'),0)===2.6,String(_ageYears(M('card'),0)));
     ck('Bio-Alter: 10.900 Schritte = −2,8 J (Paluch 2022)',_ageYears(M('step'),10900)===-2.8,String(_ageYears(M('step'),10900)));
     ck('Bio-Alter: Ruhepuls 70 = +1,0 J (Zhang 2016)',Math.abs(_ageYears(M('rhr'),70)-1.0)<0.05,String(_ageYears(M('rhr'),70)));
