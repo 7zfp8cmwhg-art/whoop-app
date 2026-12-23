@@ -49,3 +49,10 @@ Offen, in dieser Reihenfolge:
 Grenzen: EKG braucht Finger am Band (kein Automatik-EKG moeglich), Blutdruck liefert das Band nicht.
 
 8. Withings: ERLEDIGT 22.11. Abholen beim Oeffnen (>5 min), jede Minute bei offener App, Zeitstempel alle 30 s.
+
+# Gestaltung seit Build 114 (23.12.2026)
+- Grau auf dunklerem Grau, eine Akzentfarbe für Daten, Türkis nur für Cardio, Grün/Gelb/Rot nur für Status.
+- Jeder Wert ist eine lange, dünne Zeile: Name links, Zahl rechts, Balken darunter. Nie zwei Spalten für Wertelisten.
+- Vier Knopfarten: Hauptknopf, Nebenknopf, Zeilenknopf, Symbolknopf. Fünf Textarten: Einordnung, Hinweis, Berechnung, Daten, Verbessern.
+- Das Leuchten der Score-Bögen wächst mit dem Wert.
+- Kein Tagebuch. Labor gehört zur Gesundheitsseite. Nächster Schritt: Login beim ersten Öffnen, Daten je Nutzer getrennt.

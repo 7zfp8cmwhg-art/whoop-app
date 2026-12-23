@@ -2,7 +2,7 @@ STAND: fertig (Teil 1 Nr. 1–27, Teil 2 Durchgang A und B, Rangliste).
 
 # Atlas One: alle Funktionen und Werte
 
-Stand des Codes: `index.html`, `WALGO_VER = 24`, Build `96-2026-10-17a`.
+Stand des Codes: `index.html`, `WALGO_VER = 24`, Build `96-2026-10-17a`. Nachträge bis Build `114-2026-12-23f`: Zonen/Cardio (Nr. 15), Tagebuch-Seite entfernt, Lebensmittelsuche über search.openfoodfacts.org mit Ladenfilter und eigene Produkte (`S.myFoods`), Arztbericht am Ende der Labor-Seite.
 Zeilennummern gelten für diesen Stand.
 Die Datei ändert keinen Code. Sie listet nur auf und schlägt Änderungen vor.
 Ältere Übersicht: `docs/berechnungen.md` (Stand Version 20, teils veraltet).
@@ -129,10 +129,13 @@ Quellen-Kürzel:
 
 ### 15. Zonen und Zone 2 (`wZoneOf`, Z. 11828; `wZoneDay`, Z. 11839)
 - Quelle: Band, Puls je 30 s.
-- Zonen nach Herzfrequenzreserve (Karvonen): Z1 50–60 %, Z2 60–70 %, Z3 70–80 %, Z4 80–90 %, Z5 ab 90 %.
+- Zonen nach Herzfrequenzreserve (Karvonen): Z1 40–60 % (seit 23.12. wie WHOOP; ACSM: ab 40 % = moderat), Z2 60–70 %, Z3 70–80 %, Z4 80–90 %, Z5 ab 90 %.
 - Einheit = mindestens 10 min ab Zone 2, Lücken bis 2 min überbrückt.
+- Gehen/Laufband (`wCardioBouts`, 23.12.) = mindestens 10 min ab 40 % der Reserve und Schritte oder Gehbewegung in 60 % der Zeit. Direkt vor oder nach dem Krafttraining reicht wenig Bewegung (Hände am Geländer). Krafttraining (`_wKraftIv`, erster bis letzter Satz), eingetragene Einheiten und bestätigte Sauna sind ausgenommen.
+- Laufen und Gehen werden als Einheit angelegt (`mode:'auto'`). Löschen und Sportart ändern bleiben erhalten.
+- Rückblick (`cxRetro`, einmal je Konto): Tage ohne Rohdaten aus Stresskurve, Schritten je Stunde und Zonen-Minuten. Dauer und Zonen sind geschätzt (`est`, `zEst`).
 - Zone-2-Minuten `z2BoutMin` = Minuten in Zone 2 innerhalb solcher Einheiten.
-- Cardio-Minuten je Tag `cardioDayMin` (Z. 5985) = max(eingetragen, `z2BoutMin`).
+- Cardio-Minuten je Tag `cardioDayMin` = Einheiten + max(von Hand eingetragen, automatisch erkannt). Zonen dazu: `cardioDayZ`. Beide speisen Basics, Wochenbild und Pace of Aging (Zone 1–3 und Zone 4–5; Zone 4 zählt nicht mehr doppelt).
 - Anzeige: Cardio-Wertung, Basics (Ziel 175 min in 7 Tagen, `HP_CARDIO_TARGET` Z. 5994).
 
 ### 16. Strain je Workout und Trainingswerte (`wTrainLoad`, Z. 11926; `trainingDayScore`, Z. 2124)

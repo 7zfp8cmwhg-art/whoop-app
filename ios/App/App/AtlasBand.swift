@@ -683,6 +683,14 @@ class AtlasViewController: CAPBridgeViewController {
         webView?.scrollView.bounces = false
         webView?.scrollView.alwaysBounceVertical = false
         webView?.scrollView.alwaysBounceHorizontal = false
+        // App statt Website: kein Rollbalken, Flaeche bis an jeden Rand, Hintergrund wie in der App
+        webView?.scrollView.showsVerticalScrollIndicator = false
+        webView?.scrollView.showsHorizontalScrollIndicator = false
+        webView?.scrollView.contentInsetAdjustmentBehavior = .never
+        let bg = UIColor(red: 14/255, green: 15/255, blue: 17/255, alpha: 1)
+        view.backgroundColor = bg
+        webView?.backgroundColor = bg
+        webView?.scrollView.backgroundColor = bg
         // Vom Mac aus untersuchbar (Safari > Entwickler > iPhone), ab iOS 16.4
         if #available(iOS 16.4, *) { webView?.isInspectable = true }
     }
