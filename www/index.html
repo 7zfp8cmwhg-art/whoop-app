@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0E0F11">
-<meta name="atlas-build" content="114-2026-12-23f">
+<meta name="atlas-build" content="115-2026-12-23h">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1179,12 +1179,9 @@ details[open]:not(.hx-f):not(.hx-more):not(.hx-goal):not(.hteil)>summary:not(.pl
 .topbar .dateseg svg{width:16px;height:16px}
 @media(max-width:350px){.tb-greet{font-size:16px!important;letter-spacing:-.03em}.tb-top{gap:8px}.dateseg button{padding-left:8px!important;padding-right:8px!important}}
 @media(max-width:900px){.tb-greet{font-size:20px}.topbar{padding:calc(10px + env(safe-area-inset-top)) 16px 10px}}
-/* Navigation und Mikrofon stehen in EINER Reihe; dahinter laeuft der Inhalt weich aus */
+/* Navigation: immer gleich breit, fuenf Knoepfe (23.12.); dahinter laeuft der Inhalt weich aus */
 @media(max-width:900px){
   body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(96px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,var(--bg) 72%);pointer-events:none;z-index:55}
-  body.hasmic #botNav{left:16px;right:88px;transform:none;justify-content:space-between}
-  body.hasmic .bn-item{flex:1 1 0;width:auto;min-width:0}
-  body.hasmic #micBtn{left:auto!important;right:16px!important;bottom:calc(env(safe-area-inset-bottom) + 14px)!important}
 }
 .kpi{padding:14px 12px}
 .uplus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
@@ -1283,7 +1280,7 @@ button.sec,label.sec,a.sec,button.ghost{border:0;border-radius:14px}button.sec{b
 .micbar-supp{background:var(--blue)}
 .prowdrag{border-radius:14px}.prowdrag .sm{white-space:normal!important;line-height:1.3}
 button.danger{color:var(--mut);font-size:20px;line-height:1}
-@media(max-width:900px){#botNav,body.hasmic #botNav{left:16px;transform:none;justify-content:space-between}#botNav{right:16px}.bn-item{flex:1 1 0;width:auto;min-width:0}}
+@media(max-width:900px){#botNav{left:16px;transform:none;justify-content:space-between}#botNav{right:16px}.bn-item{flex:1 1 0;width:auto;min-width:0}}
 body.dark #botNav{background:color-mix(in srgb,var(--panel) 90%,transparent);border-color:var(--line)}
 summary.between>span:nth-child(2){margin-left:auto}
 :root{--stt:#fff;--st0:#6a7184;--st1:#50576a;--st2:#14161c}body.dark{--stt:#15161c;--st0:#7d8496;--st1:#b9bdc9;--st2:#f2f3f6}
@@ -1344,7 +1341,19 @@ html{background:var(--bg,#0E0F11);scrollbar-width:none;-ms-overflow-style:none;-
 #dashHero{overflow:visible}.livechip{position:static;display:flex;justify-content:center;width:100%;height:22px;margin-bottom:6px}
 .fd-ok{background:var(--acc);color:var(--onacc);min-height:var(--bh)}.fd-no{min-height:var(--bh)}.fd-ok,.fd-no{flex:1 1 0;padding:0;border-radius:14px}.fd-no{order:-1}.offrow .exadd{color:var(--acc)}
 .note-x,button.ghost.note-x{background:none!important;color:var(--mut);font-size:15px}.glist button.ghost.sm,.glist button.danger{background:none}
-#micBtn,.vcm{background:var(--raise)!important;border:0!important;color:var(--acc)!important;box-shadow:0 6px 18px -8px rgba(0,0,0,.6)!important}#micBtn.on,.vcm.on{color:var(--onacc)!important}
+.vcm{background:var(--raise)!important;border:0!important;color:var(--acc)!important;box-shadow:0 6px 18px -8px rgba(0,0,0,.6)!important}.vcm.on{color:var(--onacc)!important}
+/* Drei Tageswerte nebeneinander (Wunsch 23.12.): Kalorien, Protein, Belastung. Alles andere bleibt eine lange Zeile */
+.trow3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.trow3 .trow{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:12px;min-height:0}
+.trow3 .trow-l{font:550 13px/1.3 var(--sans);color:var(--mut)}.trow3 .trow-r{justify-content:flex-start;text-align:left;margin-top:4px}.trow3 .trow-r b{font-size:22px;white-space:nowrap}
+.trow3 .t-bar{order:3;margin-top:9px}.trow3 .t-sub{order:2;margin-top:2px}
+/* Diktat: eine lange Zeile unter Foto, Barcode, Suchen */
+#micBtn{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 16px;margin:0 0 12px;border:0;border-radius:var(--rad);background:var(--panel);color:var(--txt);text-align:left;box-shadow:none;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#micBtn>*{position:relative;z-index:1;pointer-events:none}#micBtn>svg{color:var(--acc);flex:0 0 24px}#micBtn b{display:block;font:600 15px/1.3 var(--sans)}#micBtn small{display:block;font:400 12.5px/1.35 var(--sans);color:var(--mut);margin-top:2px}
+#micBtn::before{content:"";position:absolute;inset:0;background:var(--acc);transform:scaleX(0);transform-origin:0 50%;transition:transform .25s}#micBtn.on::before{transform:scaleX(1);transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+#micBtn.on,#micBtn.on small,#micBtn.on>svg{color:var(--onacc)}
+#micDim .mc{width:96px;height:96px;margin:0 auto 18px;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;animation:micp 1.4s ease-in-out infinite}@keyframes micp{50%{transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){#micBtn::before,#micDim .mc{transition:none;animation:none}}
 </style>
 </head>
 <body>
@@ -3452,10 +3461,11 @@ function vDash(){
   if(scoreInfo)html+=scoreInfoModal(v,s);
   html+=lostGapBanner()+illnessBanner()+shiftBanner()+stgDoneNote()+bpReminder();
   const st=w.dayStrain!=null?w.dayStrain:w.strain,sd=stepsDay(curDate),over=g.kcal&&ms.kcal>g.kcal*1.1,okC='var(--green)';
-  html+=sh('',today?'Heute':'An diesem Tag')+`<div class="trowlist">
-    ${tile('Kalorien',nDe(ms.kcal),{unit:'kcal',on:"navTo('food')",pct:g.kcal?ms.kcal/g.kcal*100:0,bar:over?'var(--amber)':g.kcal&&ms.kcal>=g.kcal*.9?okC:'',sub:'von '+nDe(g.kcal)})}
+  html+=sh('',today?'Heute':'An diesem Tag')+`<div class="trow3">
+    ${tile('Kalorien',nDe(ms.kcal),{on:"navTo('food')",pct:g.kcal?ms.kcal/g.kcal*100:0,bar:over?'var(--amber)':g.kcal&&ms.kcal>=g.kcal*.9?okC:'',sub:'von '+nDe(g.kcal)})}
     ${tile('Protein',nDe(ms.p),{unit:'g',on:"navTo('food')",pct:g.protein?ms.p/g.protein*100:0,bar:g.protein&&ms.p>=g.protein*.9?okC:'',sub:'von '+g.protein+' g'})}
-    ${tile('Belastung',st!=null?fmtDe(st):today?'0':null,{on:"openTrend('strainDay')",pct:num(st)/21*100,bar:'var(--blue)',sub:'Strain, von 21'})}
+    ${tile('Belastung',st!=null?fmtDe(st):today?'0':null,{on:"openTrend('strainDay')",pct:num(st)/21*100,sub:'von 21'})}
+  </div><div class="trowlist">
     ${tile('Schritte',sd?nDe(sd.total):null,{on:sd?`openSteps('${curDate}')`:"openTrend('steps')",pct:sd?sd.total/8000*100:0,bar:sd&&sd.total>=8000?okC:'',sub:'Ziel 8.000'})}
   </div>`;
   html+=stressTile();
@@ -3463,8 +3473,36 @@ function vDash(){
   let eo=false;try{eo=localStorage.getItem('atlas_ecurve')==='1';}catch(e){}
   html+=`<div class="panel"><div style="display:flex;align-items:center;gap:8px;cursor:pointer;min-height:28px" role="button" tabindex="0" aria-expanded="${eo}" onclick="toggleEcurve()"><div class="sec-t">Energiekurve</div>${eo?`${viBtn('energy')}`:''}<span class="chev" style="margin-left:auto;transform:rotate(${eo?-45:135}deg)"></span></div>
       ${eo?`<div id="ecurve" style="margin-top:4px">${energyInner()}</div>`:''}</div>`;
+  html+=dashNight()+dashScores(s,act)+dashLong();
+  if(bodyChartModal)html+=bodyChartModalHTML();
+  if(agingInfo)html+=agingBreakdownModal();
   return html;
 }
+/* HEUTE, zweiter Teil (23.12., Wunsch des Nutzers): alle Werte stehen wieder auf der Startseite.
+   Gruppen: Teilwerte des Overall, letzte Nacht, langfristige Werte. Jede Zeile oeffnet Verlauf oder Seite. */
+function dashScores(s,act){
+  const R=[['Ernährung','nut','nutScore'],['Training','train','train'],['Basics','huberman','basicScore']].filter(([,k])=>usageOn(k)||k==='huberman')
+    .map(([n,k,t])=>{const v=act[k]&&s[k]!=null?Math.round(num(s[k])):null;return tile(n,v,{on:`openTrend('${t}')`,pct:v==null?0:v,sub:v==null?(k==='train'?'Heute kein Training':'Noch nichts eingetragen'):'von 100'});});
+  return R.length?sh('','Weitere Scores')+`<div class="trowlist">${R.join('')}</div>`:'';}
+function dashNight(){
+  const g5=num(wbleCfg().gen)===5,L=f=>whoopLatestFor(curDate,f),has=f=>L(f)!=null,dd=dayRO(curDate),h=num(L('sleepHours'))||num(dd.sleep.hours)||0,need=num(L('sleepNeed'))||sleepNeedCalc(curDate)||8;
+  return sh('','Letzte Nacht')+`<div class="trowlist">
+    ${tile('Schlafdauer',h?fmtH(h):null,{on:"go('sleep')",pct:h/need*100,sub:'Bedarf '+fmtH(need)})}
+    ${has('slDeep')?trendRow('slDeep','Tiefschlaf',fmtH(L('slDeep'))):''}${has('slRem')?trendRow('slRem','REM-Schlaf',fmtH(L('slRem'))):''}
+    ${normTile('hrv','hrvMs','HRV','ms',0,-1)}${normTile('rhr','rhr','Ruhepuls','bpm',0,1)}${normTile('respRate','respRate','Atemfrequenz','/min',1,1)}
+    ${g5||has('spo2')?normTile('spo2','spo2','Blut-O₂','%',0,-1):''}${g5||has('skinTemp')?normTile('skin','skinTemp','Hauttemperatur','°C',1,0,{delta:1}):''}</div>`;}
+function dashLong(){
+  const wt=bodyState().wt,lw=wt[wt.length-1],tc=weightTrendCheck(),c7=cardio7At(curDate),vo=wVo2At(todayStr()),bl=(S.bp||[])[(S.bp||[]).length-1],ba=bpAvg7(),bv=ba||bl,bc=bv?bpClass(bv):null,p=paceOfAging();
+  const goal=num(S.profile.trainDays)||5,ref=dayDate(curDate);let tr=0,ecg=null;
+  for(let i=0;i<30;i++){const x=new Date(ref);x.setDate(ref.getDate()-i);const dd=S.days[todayStr(x)]||{};if(i<7&&(dd.training||[]).length)tr++;if(!ecg&&(dd.ecg||[]).length)ecg=dd.ecg[dd.ecg.length-1];}
+  return sh('','Langfristig','Diese Werte ändern sich über Wochen.')+`<div class="trowlist">
+    ${tile('Gewicht',lw?fmtDe(lw.v):null,{unit:'kg',on:"openBodyChart('wt')",sub:tc?(tc.pctWeek>0?'+':tc.pctWeek<0?'−':'±')+fmtDe(Math.abs(tc.pctWeek))+' % pro Woche':lw?'Letzter Wert':''})}
+    ${tile('Krafttraining',tr,{unit:tr===1?'Tag':'Tage',on:"navTo('train')",pct:tr/goal*100,bar:tr>=goal?'var(--green)':'',sub:'In 7 Tagen, Ziel '+goal})}
+    ${tile('Cardio',c7,{unit:'min',on:"openTrend('cardio')",pct:c7/HP_CARDIO_TARGET*100,bar:c7>=HP_CARDIO_TARGET?'var(--green)':'var(--acc2)',sub:'In 7 Tagen, Ziel '+HP_CARDIO_TARGET})}
+    ${tile('VO₂max',vo?Math.round(vo.v):null,{on:'openVo2()',sub:vo?(vo.prelim?'Vorläufig, ':'')+'±'+vo.span:'Trag dein Profil vollständig ein'})}
+    ${tile('Blutdruck',bv?bv.sys+'/'+bv.dia:null,{on:'openBPQuick()',col:bc&&bc.n!=='Ziel'?bc.col:'',sub:ba?'Schnitt aus 7 Tagen':bl?'Letzte Messung':'Noch keine Messung'})}
+    ${num(wbleCfg().gen)===5||ecg?tile('EKG',ecg?'<span>'+new Date(ecg.at).toLocaleDateString('de-DE',{day:'numeric',month:'short'})+'</span>':null,{on:'openEcg()',sub:ecg?'Letzte Messung':'Noch keine Messung'}):''}
+    ${tile('Pace of Aging',p.pace!=null?fmtDe(p.pace)+'×':null,{on:'toggleAgingInfo()',col:p.pace==null||p.pace===1?'':p.pace<1?'var(--green)':'var(--amber)',sub:p.pace==null?'Startet ab 21 Erholungen in 31 Tagen':p.pace<1?'Du alterst langsamer als normal':p.pace>1?'Du alterst schneller als normal':'Du alterst normal'})}</div>`;}
 /* Kachel mit deinem Normalbereich: Der Punkt zeigt, wo der Wert der Nacht liegt. Gelb nur, wenn er deutlich
    (ab 2 Streuungen, wie auf der Herzseite) in die unguenstige Richtung abweicht. bad: 1 hoch, -1 niedrig, 0 beides. */
 function normTile(key,field,label,unit,dec,bad,o){o=o||{};const v=whoopLatestFor(curDate,field),b=v!=null?wBaseline(field,curDate,30):null,ok=b&&b.n>=5&&b.sd>0,z=ok?(num(v)-b.med)/b.sd:null;
@@ -3606,7 +3644,7 @@ function contribRow(m,end){
   return `<div class="age-item">
     <div class="age-hd"><span class="lab">${m.name}</span><div class="age-yr" style="color:${yc}">${years>0?'+':''}${fmtDe(years)}<small>Jahre</small></div></div>
     <div class="wbar-wrap">
-      <div class="wbar-top" style="left:${rng(v).toFixed(0)}%"><div class="wbar-val">${dv(v)}<small>${m.unit}</small></div><div class="wtri-d"></div></div>
+      <div class="wbar-top" style="left:${rng(v).toFixed(0)}%"><div class="wbar-val"${rng(v)<15||rng(v)>85?` style="transform:translateX(${(50-rng(v)).toFixed(0)}%)"`:''}>${dv(v)}<small>${m.unit}</small></div><div class="wtri-d"></div></div>
       ${_segBar(m.dir)}${up}
       <div class="wbar-ends"><span style="color:${_segCol(m.dir,0,11)}">${m.lo}${m.unit}</span><span style="color:${_segCol(m.dir,10,11)}">${m.hi}${m.unit}</span></div>
     </div><div class="xs mut" style="margin-top:6px">Quelle: ${m.src}</div></div>`;
@@ -4397,44 +4435,30 @@ window.voiceStop=()=>{if(!_vc||_vc.state!=='listen')return;_vc.held=false;
   try{_vc.rec.stop();}catch(e){voiceRun(_vc.text);}};
 // Modal offen? Klasse statt body:has() — :has liess WebKit bei jeder DOM-Aenderung den ganzen body pruefen
 if(window.MutationObserver)new MutationObserver(()=>{document.body.classList.toggle('modal-open',!!document.querySelector('body > .coachmodal'));}).observe(document.body,{childList:true});
+/* Diktat-Zeile auf der Seite Essen (23.12.): halten, sprechen, loslassen. Waehrend des Haltens zeichnet die App nicht neu (_rBusy). */
+let _micHold=false;
 function ensureMicBtn(){
-  let b=document.getElementById('micBtn');
-  if(active!=='dash'){if(b)b.remove();return;}
-  if(b)return;
   if(!document.getElementById('micCss')){const st=document.createElement('style');st.id='micCss';st.textContent=`
-    #micBtn{position:fixed;left:16px;bottom:90px;z-index:540;width:56px;height:56px;border-radius:50%;border:1px solid color-mix(in srgb,var(--acc) 60%,transparent);display:flex;align-items:center;justify-content:center;
-      background:linear-gradient(135deg,rgba(32,29,52,.97),rgba(18,18,30,.97));color:#eceefb;box-shadow:0 0 15px color-mix(in srgb,var(--acc) 42%,transparent),0 8px 22px -8px rgba(0,0,0,.7);
-      -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;cursor:pointer;padding:0;transition:transform .12s}
-    #micBtn{overflow:hidden;transition:transform .5s cubic-bezier(.2,1.25,.35,1);will-change:transform;transform:translateZ(0)}
-    #micBtn::after{content:"";position:absolute;inset:-8px;border-radius:50%;box-shadow:0 0 40px color-mix(in srgb,var(--acc) 95%,transparent);opacity:0;transition:opacity .3s;pointer-events:none}
-    #micBtn.on::after{opacity:1}
-    #micBtn .mf{position:absolute;left:0;right:0;bottom:0;height:100%;transform:scaleY(0);transform-origin:50% 100%;background:linear-gradient(180deg,var(--acc),var(--acc));transition:transform .35s cubic-bezier(.4,0,.2,1);will-change:transform}
-    #micBtn.on .mf{transform:scaleY(1);transition:transform 1s cubic-bezier(.2,.8,.2,1)}
-    #micBtn .mf::before{content:"";position:absolute;left:-50%;top:-6px;width:200%;height:12px;background:radial-gradient(ellipse at 25% 100%,var(--acc) 60%,transparent 62%) 0 0/50% 100% repeat-x;animation:mfw 1.4s linear infinite;will-change:transform}
     @keyframes mfw{from{transform:translateX(0)}to{transform:translateX(25%)}}
-    #micBtn svg{position:relative;z-index:1}
-    #micDim{position:fixed;inset:0;z-index:539;background:rgba(6,7,12,.72);opacity:0;pointer-events:none;transition:opacity .3s;display:flex;align-items:flex-end;justify-content:center;will-change:opacity}
+    #micDim{position:fixed;inset:0;z-index:539;background:rgba(6,7,12,.78);opacity:0;pointer-events:none;transition:opacity .3s;display:flex;align-items:center;justify-content:center}
     #micDim.on{opacity:1}
-    #micDim .mh{margin-bottom:22vh;color:#e3e5ec;font:600 15px var(--sans,system-ui);text-align:center}
+    #micDim .mh{color:#e3e5ec;font:600 17px/1.5 var(--sans,system-ui);text-align:center}
     .vsk{height:12px;border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--txt) 5%,transparent),color-mix(in srgb,var(--txt) 14%,transparent),color-mix(in srgb,var(--txt) 5%,transparent));background-size:200% 100%;animation:vsk 1.2s linear infinite;margin-top:8px}
     @keyframes vsk{0%{background-position:200% 0}100%{background-position:-200% 0}}
     .vcm{width:54px;height:54px;border-radius:50%;border:1px solid color-mix(in srgb,var(--acc) 60%,transparent);background:linear-gradient(135deg,rgba(32,29,52,.97),rgba(18,18,30,.97));color:#eceefb;position:relative;overflow:hidden;flex:0 0 auto;padding:0;touch-action:none;-webkit-user-select:none;user-select:none}
     .vcm .mf{position:absolute;left:-10%;right:-10%;bottom:0;height:0;background:linear-gradient(180deg,var(--acc),var(--acc));transition:height .35s}
     .vcm.on .mf{height:120%;transition:height 1s}
     .vcm svg{position:relative;z-index:1}
-    @media (prefers-reduced-motion:reduce){#micBtn,#micBtn .mf,.vcm .mf{transition:none;animation:none}}
-    #micBtn svg{pointer-events:none}
-    body.modal-open #micBtn{display:none}`;document.head.appendChild(st);}
-  b=document.createElement('button');b.id='micBtn';b.setAttribute('aria-label','Gedrückt halten und diktieren');
-  b.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-  b.innerHTML='<span class="mf"></span>'+b.innerHTML;
-  const dim=()=>{let d=document.getElementById('micDim');if(!d){d=document.createElement('div');d.id='micDim';d.innerHTML='<div class="mh">Ich höre zu …<br><span style="font-weight:400;opacity:.7;font-size:13px">Loslassen zum Senden</span></div>';document.body.appendChild(d);}return d;};
-  b.addEventListener('pointerdown',e=>{const r=b.getBoundingClientRect(),dx=window.innerWidth/2-(r.left+r.width/2),dy=window.innerHeight/2-(r.top+r.height/2);
-    b.style.transform=`translate(${dx}px,${dy}px) scale(1.9)`;b.classList.add('on');const d=dim();requestAnimationFrame(()=>d.classList.add('on'));
-    try{b.setPointerCapture(e.pointerId);}catch(x){}e.preventDefault();requestAnimationFrame(()=>setTimeout(()=>{if(b.classList.contains('on'))voiceStart();},120));});
-  const up=()=>{b.classList.remove('on');b.style.transform='';const d=document.getElementById('micDim');if(d){d.classList.remove('on');setTimeout(()=>{if(!d.classList.contains('on'))d.remove();},400);}voiceStop();};
+    @media (prefers-reduced-motion:reduce){.vcm .mf{transition:none;animation:none}}`;document.head.appendChild(st);}
+  const b=document.getElementById('micBtn');if(!b||b._w)return;b._w=1;let t=0,run=false;
+  const dim=()=>{let d=document.getElementById('micDim');if(!d){d=document.createElement('div');d.id='micDim';d.innerHTML='<div class="mh"><div class="mc"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>Ich höre zu<br><span style="font-weight:400;opacity:.7;font-size:14px">Loslassen zum Senden</span></div>';document.body.appendChild(d);}return d;};
+  // Kurz warten: Wer nur scrollt, startet keine Aufnahme
+  b.addEventListener('pointerdown',e=>{if(_micHold)return;_micHold=true;run=false;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(x){}
+    t=setTimeout(()=>{if(!_micHold)return;run=true;const d=dim();requestAnimationFrame(()=>d.classList.add('on'));voiceStart();},180);});
+  b.addEventListener('touchmove',e=>{if(run&&e.cancelable)e.preventDefault();},{passive:false});
+  const up=ev=>{if(!_micHold)return;_micHold=false;clearTimeout(t);b.classList.remove('on');const d=document.getElementById('micDim');if(d){d.classList.remove('on');setTimeout(()=>{if(!d.classList.contains('on'))d.remove();},400);}
+    if(run)voiceStop();else if(ev.type==='pointerup')flash('Zum Diktieren gedrückt halten');run=false;};
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('contextmenu',e=>e.preventDefault());
-  document.body.appendChild(b);
 }
 
 /* ===== EKG (WHOOP MG) =====
@@ -5585,12 +5609,14 @@ function vNutri(){
   const _svgNS='xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
   const IC_CAM='<svg '+_svgNS+'><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.2"/></svg>';
   const IC_BAR='<svg '+_svgNS+'><path d="M4 6v12M7.5 6v12M11 6v12M14.5 6v12M17 6v12M20 6v12"/></svg>';
+  const IC_MIC='<svg width="24" height="24" '+_svgNS+'><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   const IC_SRCH='<svg '+_svgNS+'><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.4-3.4"/></svg>';
   html+=`<div class="row" style="gap:9px;margin-bottom:10px">
     <button class="logtile3" onclick="document.getElementById('camIn').click()">${IC_CAM}<span>Foto</span></button>
     <button class="logtile3" onclick="openBarcodeScan()">${IC_BAR}<span>Barcode</span></button>
     <button class="logtile3" onclick="_foodOpen=true;var b=document.getElementById('foodSearchBox');if(b){b.style.display='';var e=document.getElementById('f_q');if(e)e.focus();b.scrollIntoView({block:'center',behavior:'smooth'});}">${IC_SRCH}<span>Suchen</span></button>
   </div>
+  <button id="micBtn" aria-label="Gedrückt halten und diktieren">${IC_MIC}<span><b>Diktieren</b><small>Halten und sprechen, auch für Training</small></span></button>
   <input id="camIn" type="file" accept="image/*" style="display:none" onchange="captureFood(this)"><!-- kein capture: erlaubt Kamera UND Galerie -> Essensbilder nachtraeglich hochladen (Dev: ohne Limit) -->
   <div class="panel" id="foodSearchBox" style="${_foodOpen?'':'display:none'}"><input id="f_q" type="search" enterkeyhint="search" aria-label="Lebensmittel suchen" placeholder="Lebensmittel oder Marke" value="${escapeHtml(_foodQ)}" oninput="foodSearchLive(this.value)" onkeydown="if(event.key==='Enter')offSearchUI()"><div class="tabscroll" id="shopChips" style="display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;margin-top:10px">${shopChips()}</div>
     <div id="offResults" class="offlist">${_foodOpen?_foodHtml:''}</div></div>`;
@@ -17347,6 +17373,7 @@ document.addEventListener('keydown',e=>{const x=e.target;if((e.key==='Enter'||e.
 function render(){
   /* Schreibst du gerade im Seiten-Chat oder trägst den Blutdruck ein, wartet ein Neuzeichnen aus dem Hintergrund. */
   {const ae=document.activeElement;if(ae&&/^(pct_|bp_)/.test(ae.id||'')&&!(window.event&&window.event.type==='click')){clearTimeout(_rT);_rT=setTimeout(render,1000);return;}}
+  if(_micHold&&active==='food'){clearTimeout(_rT);_rT=setTimeout(render,500);return;}   // Finger auf der Diktat-Zeile: Zeile nicht austauschen
   if(!_rUserEvent()){
     if(_rBusy()&&(!_rWait||Date.now()-_rWait<3000)){if(!_rWait)_rWait=Date.now();clearTimeout(_rT);_rT=setTimeout(render,450);return;}
     // Hintergrund-Neuzeichnen buendeln: hoechstens einmal je Bild
@@ -17413,7 +17440,6 @@ function updateDateLabel(){
   if(bar){bar.classList.toggle('sub',!!_vhBack);
     // Tageswahl nur dort, wo ein Tag gezeigt wird
     bar.classList.toggle('nodate',(!main&&!/^(sleep|recovery)$/.test(active))||(active==='train'&&!!_vhBack)||(active==='hpcoach'&&coachTab==='chat')||(active==='health'&&healthTab!=='herz'));}
-  document.body.classList.toggle('hasmic',active==='dash');
 }
 function greeting(){const h=new Date().getHours();return h<12?'Guten Morgen':h<18?'Guten Tag':'Guten Abend';}
 function flash(msg){const f=e("div",{role:"status",style:"position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:100001;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;line-height:1.35;pointer-events:none;background:var(--txt);color:var(--bg);font-weight:700;padding:11px 20px;border-radius:22px;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)"},msg);document.body.appendChild(f);setTimeout(()=>f.remove(),Math.min(4000,Math.max(1400,String(msg).length*55)))}
