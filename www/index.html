@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0E0F11">
-<meta name="atlas-build" content="119-2026-12-23l">
+<meta name="atlas-build" content="121-2026-12-23n">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3483,17 +3483,13 @@ function vDash(){
   let eo=false;try{eo=localStorage.getItem('atlas_ecurve')==='1';}catch(e){}
   html+=`<div class="panel"><div style="display:flex;align-items:center;gap:8px;cursor:pointer;min-height:28px" role="button" tabindex="0" aria-expanded="${eo}" onclick="toggleEcurve()"><div class="sec-t">Energiekurve</div>${eo?`${viBtn('energy')}`:''}<span class="chev" style="margin-left:auto;transform:rotate(${eo?-45:135}deg)"></span></div>
       ${eo?`<div id="ecurve" style="margin-top:4px">${energyInner()}</div>`:''}</div>`;
-  html+=dashNight()+dashLong(dashScores(s,act));
+  html+=dashNight()+dashLong();
   if(bodyChartModal)html+=bodyChartModalHTML();
   if(agingInfo)html+=agingBreakdownModal();
   return html;
 }
 /* HEUTE, zweiter Teil (23.12., Wunsch des Nutzers): alle Werte stehen wieder auf der Startseite.
    Gruppen: Teilwerte des Overall, letzte Nacht, langfristige Werte. Jede Zeile oeffnet Verlauf oder Seite. */
-function dashScores(s,act){
-  const R=[['Ernährung','nut','nutScore'],['Training','train','train'],['Basics','huberman','basicScore']].filter(([,k])=>usageOn(k)||k==='huberman')
-    .map(([n,k,t])=>{const v=act[k]&&s[k]!=null?Math.round(num(s[k])):null;return tile(n,v,{on:`openTrend('${t}')`,pct:v==null?0:v,sub:v==null?(k==='train'?'Heute kein Training':'Noch nichts eingetragen'):'von 100'});});
-  return R.join('');}
 /* STARTSEITE (23.12., Wunsch): Erholung, dann Schlaf mit immer offener Grafik, dann ein Abstand und der Rest ohne Ueberschriften. */
 function dashNight(){
   const g5=num(wbleCfg().gen)===5,L=f=>whoopLatestFor(curDate,f),has=f=>L(f)!=null,h=num(L('sleepHours'))||num(dayRO(curDate).sleep.hours)||0,p=(f,u)=>has(f)?L(f)+' '+u:null;
@@ -3504,17 +3500,15 @@ function dashNight(){
     ${trendRow('sleepPerf','Schlafleistung',p('sleepPerf','%'),'Schlaf im Vergleich zum Bedarf')}${trendRow('sleepDebt','Schlafschuld',sleepNeedInfo(curDate).debt+' min','Zählt zum Bedarf heute')}
     ${trendRow('sleepCons','Konsistenz',p('sleepCons','%'),'Gleiche Zeiten in 4 Nächten')}${trendRow('sleepEff','Effizienz',p('sleepEff','%'),'Anteil der Nacht im Schlaf')}</div>`
   :'<div class="panel"><div class="sec-t">Keine Nacht gemessen</div><div class="xs mut" style="margin-top:6px;line-height:1.5">Trag das Band nachts. Am Morgen steht hier dein Schlaf.</div></div>');}
-function dashLong(scores){
-  const wt=bodyState().wt,lw=wt[wt.length-1],tc=weightTrendCheck(),c7=cardio7At(curDate),vo=wVo2At(todayStr()),bl=(S.bp||[])[(S.bp||[]).length-1],ba=bpAvg7(),bv=ba||bl,bc=bv?bpClass(bv):null;
-  const goal=num(S.profile.trainDays)||5,ref=dayDate(curDate);let tr=0,ecg=null;
-  for(let i=0;i<30;i++){const x=new Date(ref);x.setDate(ref.getDate()-i);const dd=S.days[todayStr(x)]||{};if(i<7&&(dd.training||[]).length)tr++;if(!ecg&&(dd.ecg||[]).length)ecg=dd.ecg[dd.ecg.length-1];}
+function dashLong(){
+  const wt=bodyState().wt,lw=wt[wt.length-1],tc=weightTrendCheck(),vo=wVo2At(todayStr()),bl=(S.bp||[])[(S.bp||[]).length-1],ba=bpAvg7(),bv=ba||bl,bc=bv?bpClass(bv):null;
+  const ref=dayDate(curDate);let ecg=null;
+  for(let i=0;i<30;i++){const x=new Date(ref);x.setDate(ref.getDate()-i);const dd=S.days[todayStr(x)]||{};if(!ecg&&(dd.ecg||[]).length)ecg=dd.ecg[dd.ecg.length-1];}
   return `<div style="height:26px"></div>${agingCard()}<div class="trowlist">
     ${tile('Gewicht',lw?fmtDe(lw.v):null,{unit:'kg',on:"openBodyChart('wt')",sub:tc?(tc.pctWeek>0?'+':tc.pctWeek<0?'−':'±')+fmtDe(Math.abs(tc.pctWeek))+' % pro Woche':lw?'Letzter Wert':''})}
-    ${tile('Krafttraining',tr,{unit:tr===1?'Tag':'Tage',on:"navTo('train')",pct:tr/goal*100,bar:tr>=goal?'var(--green)':'',sub:'In 7 Tagen, Ziel '+goal})}
-    ${tile('Cardio',c7,{unit:'min',on:"openTrend('cardio')",pct:c7/HP_CARDIO_TARGET*100,bar:c7>=HP_CARDIO_TARGET?'var(--green)':'var(--acc2)',sub:'In 7 Tagen, Ziel '+HP_CARDIO_TARGET})}
     ${tile('VO₂max',vo?Math.round(vo.v):null,{on:'openVo2()',sub:vo?(vo.prelim?'Vorläufig, ':'')+'±'+vo.span:'Trag dein Profil vollständig ein'})}
     ${tile('Blutdruck',bv?bv.sys+'/'+bv.dia:null,{on:'openBPQuick()',col:bc&&bc.n!=='Ziel'?bc.col:'',sub:ba?'Schnitt aus 7 Tagen':bl?'Letzte Messung':'Noch keine Messung'})}
-    ${num(wbleCfg().gen)===5||ecg?tile('EKG',ecg?'<span>'+new Date(ecg.at).toLocaleDateString('de-DE',{day:'numeric',month:'short'})+'</span>':null,{on:'openEcg()',sub:ecg?'Letzte Messung':'Noch keine Messung'}):''}${scores||''}</div>`;}
+    ${num(wbleCfg().gen)===5||ecg?tile('EKG',ecg?'<span>'+new Date(ecg.at).toLocaleDateString('de-DE',{day:'numeric',month:'short'})+'</span>':null,{on:'openEcg()',sub:ecg?'Letzte Messung':'Noch keine Messung'}):''}</div>`;}
 /* Kachel mit deinem Normalbereich: Der Punkt zeigt, wo der Wert der Nacht liegt. Gelb nur, wenn er deutlich
    (ab 2 Streuungen, wie auf der Herzseite) in die unguenstige Richtung abweicht. bad: 1 hoch, -1 niedrig, 0 beides. */
 function normTile(key,field,label,unit,dec,bad,o){o=o||{};const v=whoopLatestFor(curDate,field),b=v!=null?wBaseline(field,curDate,30):null,ok=b&&b.n>=5&&b.sd>0,z=ok?(num(v)-b.med)/b.sd:null;
@@ -6302,36 +6296,35 @@ function cardio7At(d){const ref=dayDate(d||curDate);let m=0;for(let i=0;i<7;i++)
 const HP_WEIGHTS={sleepreg:10,light:9,nobed:6,cool:5,dark:6,heat:6,nofood:6,caffeine:5,hydrate:5,breath:5,nsdr:4,cold:3};
 // Effektivität 1–5 aus dem Gewicht (5 = stärkster Einfluss auf den Basic Score)
 const HP_CARDIO_W=9, HP_CARDIO_TARGET=175;
-/* Basics (23.12.): Ein fehlender Haken heisst nicht "nicht gemacht". Darum zaehlt nur, was Atlas messen kann
-   (Schlafzeiten, letzte Mahlzeit, Cardio) und die Gewohnheiten, die du in den letzten 14 Tagen selbst abgehakt hast.
-   Letztere nur an Tagen, an denen du ueberhaupt abgehakt hast. */
+/* Basics (23.12.): Die Prozentzahl zaehlt genau die Punkte, die auf der Seite oben stehen: was Atlas misst (Schlafzeiten,
+   letzte Mahlzeit, Cardio) und deine Gewohnheiten. Ein offener Haken zaehlt als offen, sonst standen 53 % bei nur einem Haken. */
 const HP_AUTO={sleepreg:1,nofood:1};
 const _hpHand=(dd,id)=>!!(dd&&dd.protocol&&dd.protocol[id]&&!(dd.protocolAuto||{})[id]);
 function hpHabits(d){return memo('hpH|'+(d||curDate),()=>{const b=dayDate(d||curDate),on={};for(let i=0;i<14;i++){const x=new Date(b);x.setDate(b.getDate()-i);const dd=S.days[todayStr(x)];if(dd&&dd.protocol)HP_ITEMS.forEach(it=>{if(!HP_AUTO[it.id]&&_hpHand(dd,it.id))on[it.id]=1;});}return Object.keys(on);});}
 function hpAutoState(d){const dd=dayRO(d),pr=dd.protocol||{},w=dd.whoop||{},nx=new Date(dayDate(d||curDate));nx.setDate(nx.getDate()+1);const nw=(S.days[todayStr(nx)]||{}).whoop||{};
   return {sleepreg:pr.sleepreg?true:w.bedHour!=null?false:null,nofood:pr.nofood?true:(dd.meals||[]).some(m=>num(m.at)>0)&&nw._slDiag&&nw._slDiag.on?false:null};}
-function hubermanScore(d){
-  const dd=dayRO(d),pr=dd.protocol||{},au=hpAutoState(d);let a=0,den=0;const add=(w,v)=>{den+=w;a+=w*v;};
-  Object.keys(HP_AUTO).forEach(k=>{if(au[k]!=null)add(HP_WEIGHTS[k],au[k]?1:0);});
-  if(HP_ITEMS.some(it=>!HP_AUTO[it.id]&&_hpHand(dd,it.id)))hpHabits(d).forEach(k=>add(HP_WEIGHTS[k]||0,pr[k]?1:0));
-  // Cardio ueber die letzten 7 Tage (rollierend) statt ab Montag
-  add(HP_CARDIO_W,clamp(cardio7At(d)/HP_CARDIO_TARGET,0,1));
-  return den?Math.round(a/den*100):0;
-}
+/* Gewohnheiten auf der Seite: die wichtigsten (Gewicht ab 6) und alles, was du in den letzten 14 Tagen abgehakt hast */
+function hpShown(d){const m=hpHabits(d);return HP_ITEMS.filter(i=>!HP_AUTO[i.id]&&(HP_WEIGHTS[i.id]>=6||m.indexOf(i.id)>=0)).sort((a,b)=>(HP_WEIGHTS[b.id]||0)-(HP_WEIGHTS[a.id]||0));}
+/* Alle Punkte des Tages: n Name, w Gewicht, v erfuellt 0 bis 1. Punkte ohne Messung fehlen. */
+function hpParts(d){const pr=dayRO(d).protocol||{},au=hpAutoState(d),o=[];
+  Object.keys(HP_AUTO).forEach(k=>{if(au[k]!=null)o.push({id:k,n:_basicName(k),w:HP_WEIGHTS[k],v:au[k]?1:0});});
+  o.push({id:'cardio',n:'Cardio in 7 Tagen',w:HP_CARDIO_W,v:clamp(cardio7At(d)/HP_CARDIO_TARGET,0,1)});
+  hpShown(d).forEach(i=>o.push({id:i.id,n:i.n,w:HP_WEIGHTS[i.id]||0,v:pr[i.id]?1:0}));return o;}
+function hubermanScore(d){const P=hpParts(d),den=P.reduce((a,x)=>a+x.w,0);return den?Math.round(P.reduce((a,x)=>a+x.w*x.v,0)/den*100):0;}
 // Basics-Snapshot: welche Basics beim Betreten der Seite abgehakt waren. Abhaken ändert nur die Farbe;
 // erst nach Seitenwechsel (refreshBasicsSnap in navTo) wandern sie unten in „Erledigt".
 let _basicsSnap=null;
 function refreshBasicsSnap(){_basicsSnap=null;}
 function hpBody(){
   const dd=day();dd.protocol=dd.protocol||{};const hv=hubermanScore(),au=hpAutoState(curDate),c7=Math.round(cardio7At(curDate)),mine=hpHabits(curDate),byW=(a,b)=>(HP_WEIGHTS[b.id]||0)-(HP_WEIGHTS[a.id]||0);
-  const man=HP_ITEMS.filter(i=>!HP_AUTO[i.id]).sort(byW),A=man.filter(i=>mine.length?mine.indexOf(i.id)>=0:HP_WEIGHTS[i.id]>=6),B=man.filter(i=>A.indexOf(i)<0);
+  const P=hpParts(curDate),done=P.filter(x=>x.v>=1).length,man=HP_ITEMS.filter(i=>!HP_AUTO[i.id]).sort(byW),A=hpShown(curDate),B=man.filter(i=>A.indexOf(i)<0);
   const st=(v,t)=>`<span class="sm" style="font-weight:600;color:${v===true?'var(--green)':v===false?'var(--amber)':'var(--mut)'}">${t}</span>`;
   const auto=(n,sub,v,t,on)=>`<div style="display:flex;align-items:center;gap:12px;min-height:56px${on?';cursor:pointer':''}"${on?` role="button" tabindex="0" onclick="${on}"`:''}><span style="flex:1;min-width:0"><span style="display:block;font-weight:500;font-size:15px">${n}</span><span class="xs mut">${sub}</span></span>${st(v,t)}${on?'<span class="chev"></span>':''}</div>`;
   const row=it=>{const on=!!dd.protocol[it.id];return `<div style="padding:0 4px 0 16px"><div style="display:flex;align-items:center"><div class="takerow" role="checkbox" tabindex="0" aria-checked="${on}" onclick="toggleHP('${it.id}')" style="min-height:56px">
       <span class="check ${on?'on':''}">${on?'✓':''}</span><span style="font-weight:500;font-size:15px;line-height:1.3">${it.n}</span></div>
       <button class="hpw" aria-expanded="false" aria-label="Warum: ${it.n}" onclick="const d=this.parentElement.nextElementSibling,o=d.hidden;d.hidden=!o;this.setAttribute('aria-expanded',o)"><span class="xs mut">Warum</span></button></div>
       <div hidden class="sm mut" style="line-height:1.5;padding:0 12px 16px 40px"><b style="color:var(--txt);font-weight:600">${it.why}.</b> ${it.detail}</div></div>`;};
-  return `<div style="margin:4px 2px 4px"><div class="between"><div style="font:650 44px/1 var(--sans);letter-spacing:-.03em;color:var(--txt)">${hv} %</div>${viBtn('basicScore')}</div><div class="sm mut" style="margin-top:8px;line-height:1.5">deiner Basics erfüllt. Schlaf, Licht und Cardio wirken am stärksten.</div></div>
+  return `<div style="margin:4px 2px 4px"><div class="between"><div style="font:650 44px/1 var(--sans);letter-spacing:-.03em;color:var(--txt)">${hv} %</div>${viBtn('basicScore')}</div><div class="sm mut" style="margin-top:8px;line-height:1.5">${done} von ${P.length} Punkten erfüllt. Wichtige Punkte zählen mehr, Cardio zählt anteilig.</div></div>
     ${sh('','Misst Atlas für dich')}<div class="glist">
       ${auto('Feste Schlafzeiten','Höchstens 30 min Abweichung',au.sleepreg,au.sleepreg==null?'Keine Daten':au.sleepreg?'Eingehalten':'Abweichung')}
       ${auto('Früh zuletzt gegessen','Mindestens 2,5 h vor dem Schlaf',au.nofood,au.nofood==null?'Morgen früh':au.nofood?'Eingehalten':'Zu spät')}
@@ -8991,7 +8984,7 @@ const VI={
  recScore:['Erholung','So bereit ist dein Körper für Belastung.','HRV zählt am meisten, dann Schlafleistung und Ruhepuls. Atlas vergleicht dich nur mit deinen eigenen letzten Nächten.','Band, letzte Nacht. Vergleich: bis zu 45 Nächte davor.','Schlaf genug und regelmäßig. Trink wenig Alkohol. Plane nach harten Tagen leichte.'],
  train:['Trainings-Score','Die Leistung deiner Einheit heute.','Progression 40, Intensität 25, Volumen 20, Sätze 15 Anteile. Lockeres Cardio gibt bis 5 Punkte. Viel hartes Cardio am Krafttag zieht bis 12 ab. Ein reiner Cardio-Tag zählt über seine Minuten. Ein Ruhetag hat keinen Score.','Deine Sätze, die letzte gleiche Einheit und der Puls vom Band.','Steigere Gewicht oder Wiederholungen. Hör ein bis zwei Wiederholungen vor dem Versagen auf.'],
  nutScore:['Ernährungs-Score','So nah bist du am Tagesziel.','Kalorien, Protein, Kohlenhydrate und Fett zählen voll, wenn sie höchstens 5 % vom Ziel abweichen. Dazu kommt die Qualität der Lebensmittel. Samenöl, Süßstoffe und Lektine ziehen ab.','Deine Mahlzeiten von heute.','Triff zuerst Kalorien und Protein. Wähl dann Lebensmittel mit Score 4 oder 5.'],
- basicScore:['Basics','So viele deiner Grundlagen hast du erfüllt.','Schlafzeiten, letzte Mahlzeit und Cardio misst Atlas. Dazu zählen Gewohnheiten, die du in den letzten 14 Tagen abgehakt hast. Wichtige zählen mehr.','Band, Mahlzeiten und deine Haken.','Beginne mit festen Schlafzeiten, Morgenlicht und Cardio.'],
+ basicScore:['Basics','So viele deiner Grundlagen hast du erfüllt.','Schlafzeiten, letzte Mahlzeit und Cardio misst Atlas. Dazu zählen die wichtigsten Gewohnheiten und alle, die du in den letzten 14 Tagen abgehakt hast. Ein offener Haken zählt als offen. Wichtige zählen mehr.','Band, Mahlzeiten und deine Haken.','Beginne mit festen Schlafzeiten, Morgenlicht und Cardio.'],
  supp:['Supplements','So viel deines Plans hast du genommen.','Alle genommen sind 100. Fehlt eins, sind es 90, bei zwei 80. Ohne Kreatin höchstens 50.','Deine Haken unter Essen.','Nimm sie immer zur gleichen Mahlzeit.'],
  kcal:['Kalorien','Energie aus allem, was du gegessen hast.','Summe deiner Mahlzeiten. Das Ziel ist dein Verbrauch plus oder minus deine Phase.','Deine Einträge. Nährwerte aus Datenbank, Barcode oder Foto.','Trag direkt nach dem Essen ein. Wieg nach, wenn das Gewicht nicht zum Ziel passt.'],
  protein:['Protein','Baustoff für deine Muskeln.','Summe deiner Mahlzeiten. Das Ziel hängt von deinem Gewicht und deiner Phase ab.','Deine Einträge.','Plane 3 bis 5 Mahlzeiten mit je 30 bis 50 g.'],
@@ -9828,7 +9821,7 @@ function scoreExplain(d){d=d||curDate;if(d>todayStr())return null;
   }else out.recovery={aktiv:false};
   // Basics, Supplements, Peptide/Meds
   const prot=dd.protocol||{};
-  out.basics=a.huberman?{wert:s.huberman,abgehakt:Object.keys(prot).filter(k=>prot[k]).map(_basicName),cardio_7t_min:Math.round(cardio7At(d)),cardio_ziel_min:HP_CARDIO_TARGET}:{aktiv:false};
+  out.basics=a.huberman?{wert:s.huberman,punkte:hpParts(d).map(x=>({punkt:x.n,gewicht:x.w,erfuellt_prozent:Math.round(x.v*100)})),abgehakt:Object.keys(prot).filter(k=>prot[k]).map(_basicName),cardio_7t_min:Math.round(cardio7At(d)),cardio_ziel_min:HP_CARDIO_TARGET}:{aktiv:false};
   out.supplements=a.supp?{wert:s.supp,genommen:(S.supplements||[]).filter(x=>dd.supp&&dd.supp[x.id]).map(x=>_suppName('supplements',x.id)),offen:(S.supplements||[]).filter(x=>!(dd.supp&&dd.supp[x.id])).map(x=>x.name)}:{aktiv:false};
   out.peptide_meds=a.meds?{wert:s.meds}:{aktiv:false};
   return out;}
@@ -9903,6 +9896,15 @@ function coachSnapshotSafe(){
   s.wochen_aelter=_weekAgg(Object.keys(S.days||{}).sort().filter(k=>k<cut));
   return s;
 }
+/* Aktualitaet (23.12.): Jeder der letzten 14 Tage steht einzeln da, auch ohne Training. Das Modell muss keinen Abstand selbst rechnen. */
+function _coachFresh(){const T=curDate,ago=k=>Math.round((dayDate(T)-dayDate(k))/864e5),at=k=>k?{datum:k,wochentag:_wd(k),vor_tagen:ago(k)}:null,D=k=>S.days[k]||{};
+  const kr=k=>(D(k).training||[]).filter(e=>(e.sets||[]).some(t=>num(t.r)>0)),ca=k=>Math.round(num(cardioDayMin(D(k))));
+  const keys=Object.keys(S.days||{}).filter(k=>k<=T).sort().reverse(),last=f=>at(keys.find(f)),K=i=>{const x=dayDate(T);x.setDate(x.getDate()-i);return todayStr(x);};
+  const tage=[];for(let i=0;i<14;i++){const k=K(i),n=kr(k),c=ca(k);tage.push({datum:k,wochentag:_wd(k),vor_tagen:i,krafttraining:n.length?[...new Set(n.map(e=>exInfo(e.ex).m||e.muscle).filter(Boolean))].join(', ')||'ja':'keins eingetragen',cardio_min:c});}
+  let f=0;for(let i=kr(T).length?0:1;i<60&&kr(K(i)).length;i++)f++;
+  return {heute:T,wochentag:_wd(T),letztes_krafttraining:last(k=>kr(k).length),letztes_cardio:last(k=>ca(k)>0),krafttraining_tage_in_folge_bis_jetzt:f,krafttraining_tage_letzte_7_tage:tage.slice(0,7).filter(x=>x.krafttraining!=='keins eingetragen').length,
+    letzte_bandnacht:last(k=>num((D(k).whoop||{}).sleepHours)>0),letzter_tag_mit_essen:last(k=>(D(k).meals||[]).length>0),tage:tage,
+    hinweis:'Zaehlt vor allen anderen Angaben zu Zeit und Haeufigkeit. "Letzte Tage" heisst: gerechnet ab heute. Liegt das letzte Training mehrere Tage zurueck, sag das mit vor_tagen. Kein Eintrag heisst: nicht eingetragen, vielleicht fehlt er nur.'};}
 function coachSnapshot(){
   const g=goals(),s=subScores(curDate),dd=dayRO(),ms=mealSum(),mi=microTotal(curDate),z=performanceZones();
   const R1=x=>Math.round(num(x)*10)/10, RI=x=>Math.round(num(x));
@@ -9970,6 +9972,7 @@ function coachSnapshot(){
   const wt=(typeof weightTrendCheck==='function')?weightTrendCheck():null,ai=_avgIntake(21),ad=adaptiveTDEE();
   return {
     datum:curDate,wochentag:_wd(curDate),
+    aktueller_stand:(()=>{try{return _coachFresh();}catch(e){return null;}})(),
     meta:{
       einheiten:'Gewicht kg, Schlaf h, bedHour/wakeHour = Uhrzeit als Dezimalstunde, Stress 0-3, Strain 0-21, HRV ms',
       hinweis:'historie_alle_tage = letzte 60 Tage im Detail. wochen_aelter = alles davor als Wochenmittel. Fehlt ein Feld, gibt es dafür keinen Wert. Essen ist nur an Tagen mit essen_vollstaendig ganz eingetragen: Aus anderen Tagen keinen Durchschnitt und kein Defizit ableiten.'},
@@ -10080,7 +10083,7 @@ function coachSnapshot(){
       kalorienziel:"Tagesziel = TDEE + Ziel-Aufschlag (oder Stage-Wert) + Tempo-Korrektur + Carb-Cycling. TDEE: Band-Verbrauch der Woche oder Formel, schrittweise ersetzt durch adaptives TDEE (Durchschnitt der Zufuhr minus Gewichtsaenderung x 7700 kcal/kg, 21 Tage). Nur vollstaendig geloggte Tage zaehlen (unter 70% des typischen Tages = Logging-Luecke). Tempo-Regler: alle 10 Tage prueft die App den 14-Tage-Gewichtstrend gegen die Zielspanne (% Koerpergewicht pro Woche). Ausserhalb der Spanne: max. 150 kcal pro Schritt Richtung Spannen-Mitte, gesamt max. +-500. Unter 5 Wiegungen in 14 Tagen: Pruefung am naechsten Tag erneut. Fehlende Tage setzen den Zaehler nicht zurueck. Zielwechsel setzt den Regler zurueck. TDEE fuer heute ist geglaettet (25% pro Tag). Werte: kalorienziel.",
       teilscore_training:"Gewicht 18%. Krafttag: 40% Progression (35 + Steigerung x 65, 72 ohne Vergleich), 25% Intensitaet (RIR, mit Band 30% gemessene Belastung), 20% Volumen vs. Median der letzten 6 Trainingstage, 15% Arbeitssaetze vs. Ziel je Trainingstag; lockeres Cardio bis +5, viel Zone 4-5 bis -8, langes Cardio am Beintag -4. Reiner Cardio-Tag: 60 + 40 x Zone-1-2-Minuten/40, max 85. Ruhetag (kein Kraft, kein Cardio): KEIN Trainings-Score. Der Bereich ist aus und zaehlt nicht in den Atlas Overall. Ein Ruhetag senkt also nichts.",
       teilscore_recovery:"Gewicht 20%. Die gemessene Erholung der letzten Nacht (Band/WHOOP): HRV gegen das gleitende Mittel (45 Tage, juengere Naechte zaehlen mehr), Schlafleistung, etwas Ruhepuls — an den WHOOP-Tagen des Nutzers geeicht, im Mittel 5 Punkte Abweichung. Ohne HRV keine Erholung. Ohne Band: eigene Einschaetzung (HRV-Gefuehl, Muskelkater, Stress, Hydration), nur eingetragene Angaben. Alkohol wirkt NICHT direkt auf diesen Wert (er steckt am Folgetag in HRV/Ruhepuls).",
-      teilscore_basics:"Gewicht 12%. Gewichtete Erfuellung der abgehakten Grundlagen (Schlafrhythmus 10, Morgenlicht 9, Cardio 9, ...). Cardio: Minuten der letzten 7 Tage gegen 175 min. Konstante Schlafzeiten und kein spaetes Essen werden aus Banddaten automatisch abgehakt.",
+      teilscore_basics:"Gewicht 12%. Gewichtete Erfuellung aller Punkte in score_explain.basics (Schlafrhythmus 10, Morgenlicht 9, Cardio 9, ...). Offene Haken zaehlen als offen, Cardio anteilig. Cardio: Minuten der letzten 7 Tage gegen 175 min. Konstante Schlafzeiten und kein spaetes Essen werden aus Banddaten automatisch abgehakt.",
       teilscore_supplements:"Gewicht 4 %. Alle aktiven Supplements sind der Tagesbedarf. Alle genommen = 100, eins fehlt = 90, zwei fehlen = 80, mehr fehlen = Anteil genommen (max 70). Kreatin ist Pflicht: fehlt es, höchstens 50.",
       messgroessen:"Schlafphasen sind am Handgelenk geschaetzt, nur der Verlauf zaehlt. HRV nur innerhalb EINES Geraets vergleichen (geraete): Band 4.0, 5.0/MG und WHOOP-Export haben andere Skalen. Ein Sprung beim Geraetewechsel ist keine Veraenderung des Koerpers. hrv_trend vergleicht nur gleiche Geraete und nennt keine Ursache. ekg und herzrhythmus_naechte: Screen, keine Diagnose; 'Nicht auswertbar' ist weder normal noch auffaellig. spo2Min ist EIN tiefstes Messfenster und haengt stark vom Bandsitz ab. Messfehler nur nennen, wenn sie in den Daten stehen. erholung_zusammenhaenge: Erholung am Morgen danach, mit gegen ohne, kein Beweis fuer eine Ursache.",
       pace_of_aging:"Schaetzung nach dem Aufbau von WHOOP Age, kein Befund. Bio-Alter = Alter + Jahre aus 8 Werten (6 Monate): Schlafdauer, Schlaf-Konsistenz, Zone 1-3, Zone 4-5, Krafttraining, Schritte, VO2max, Ruhepuls. Jahre = 11,6 x ln(Sterblichkeits-HR aus Studien), Wert am Ziel = 0. Pace = 1 + 2 x (Jahre 30 Tage - Jahre 6 Monate), -1x bis 3x. Stand jeden Sonntag, ab 21 Erholungen in 31 Tagen. Magermasse fehlt noch.",
@@ -10195,9 +10198,9 @@ function renderAtlasSheet(){const r=document.getElementById('atlasSheet');if(!r)
 window.atlasSend=async()=>{const inp=document.getElementById('atlasIn');if(!inp)return;const q=(inp.value||'').trim();if(!q)return;
   const c=_atlasCur();
   if(coachBase()&&aiLeft('coach')<=0){showProModal('coach');return;}
-  c.msgs.push({role:'user',content:q});c.msgs.push({role:'assistant',content:'…'});_atlasCommit();if(!c.title||c.title==='Neuer Chat')c.title=q.slice(0,42);inp.value='';save();renderAtlasSheet();
+  {const n=Date.now();c.msgs.push({at:n,role:'user',content:q},{at:n+1,role:'assistant',content:'…'});}_atlasCommit();if(!c.title||c.title==='Neuer Chat')c.title=q.slice(0,42);inp.value='';save();renderAtlasSheet();
   const setLast=t=>{const cc=_atlasCur();cc.msgs[cc.msgs.length-1].content=t;save();renderAtlasSheet();};
-  const ctxMsg=c.ctx?[{role:'user',content:'Kontext dieses Chats: '+c.ctx+'. Beziehe dich darauf.'}]:[];
+  const ctxMsg=c.ctx?[{role:'user',ctx:1,content:'Kontext dieses Chats: '+c.ctx+'. Beziehe dich darauf.'}]:[];
   const a=await coachAsk(ctxMsg.concat(c.msgs.filter(m=>m.content!=='…')),q);
   if(a.quota){aiUse('coach',AI_FREE.coach);const cc=_atlasCur();cc.msgs.pop();cc.msgs.pop();save();renderAtlasSheet();showProModal('coach');return;}
   if(a.ok)aiUse('coach',a.used);setLast(a.reply);};
@@ -10296,6 +10299,8 @@ function coachSnapshotFor(q){const shown=curDate,today=todayStr();let sn;
   return sn;}
 async function coachAsk(msgs,q){const base=coachBase();if(!base)return {reply:_offlineAnswer(q),offline:true};
   msgs=(msgs||[]).filter(m=>!(m.role==='assistant'&&_FAIL_RE.test(String(m.content||''))));
+  // Aeltere Antworten gelten nur fuer ihren Tag: Ans Modell geht nur der Verlauf der letzten 12 Stunden, der Rest steht aktuell im Snapshot
+  {const li=msgs.length-1,cut=Date.now()-12*36e5;msgs=msgs.filter((m,i)=>i===li||m.ctx||num(m.at)>=cut);}
   const users=msgs.filter(m=>m.role==='user'&&!m.ctx),prevQ=users.length>1?users[users.length-2].content:null;
   const snapshot=coachSnapshotFor(q);
   let to=null;
@@ -10316,7 +10321,7 @@ function _coachNow(){const n=new Date(),p=x=>String(x).padStart(2,'0');return _W
 window.sendCoach=async()=>{
   const inp=$("#coach_in");const q=inp?(inp.value||"").trim():"";if(!q)return;
   if(coachBase()&&aiLeft('coach')<=0){showProModal('coach');return;}
-  S.coachChat=S.coachChat||[];S.coachChat.push({role:"user",content:q});S.coachChat.push({role:"assistant",content:"…"});save();render();
+  S.coachChat=S.coachChat||[];S.coachChat.push({at:Date.now(),role:"user",content:q},{at:Date.now()+1,role:"assistant",content:"…"});save();render();
   const setLast=t=>{S.coachChat[S.coachChat.length-1].content=t;save();render()};
   const a=await coachAsk(S.coachChat.filter(m=>m.content!=="…"),q);
   if(a.quota){aiUse('coach',AI_FREE.coach);setLast(`Dein Gratis-Kontingent an KI-Fragen (${AI_FREE.coach}) ist aufgebraucht. Unbegrenzt mit Pro.`);showProModal('coach');return;}
@@ -16549,7 +16554,7 @@ function _whoopSelfTestRun(){
      // 6d) Snapshot-Fehler fuehrt nicht zur Offline-Vorlage; gescheiterte Antworten nicht im Verlauf; Fragetyp
      {calls=[];localN=0;window.localCoachAnswer=q=>{localN++;return 'VORLAGE';};window.fetch=(u,o)=>{calls.push({u:String(u),b:o&&o.body});return new Promise(()=>{});};
       const cs=window.coachSnapshotSafe;window.coachSnapshotSafe=()=>{throw new Error('kaputt');};
-      try{coachAsk([{role:'user',content:'Wie war mein Schlaf?'},{role:'assistant',content:'Offline-Antwort: alt'},{role:'user',content:'und gestern?'}],'und gestern?');}finally{window.coachSnapshotSafe=cs;}
+      try{coachAsk([{at:Date.now(),role:'user',content:'Wie war mein Schlaf?'},{at:Date.now(),role:'assistant',content:'Offline-Antwort: alt'},{role:'user',content:'und gestern?'}],'und gestern?');}finally{window.coachSnapshotSafe=cs;}
       const bb=calls[0]&&JSON.parse(calls[0].b);
       ck('Coach: Snapshot-Fehler → trotzdem Modell (fehler_snapshot), keine Offline-Vorlage, Fehlantwort raus, Nachfrage erbt Thema',calls.length===1&&localN===0&&bb.snapshot.fehler_snapshot&&bb.messages.length===2&&bb.messages.every(m=>m.role==='user')&&bb.frage_typ==='schlaf',JSON.stringify({n:calls.length,localN,m:bb&&bb.messages.length,t:bb&&bb.frage_typ}));
       ck('Coach: Fragetyp Supplements vor Ernährung',coachFrageTyp('Habe ich gestern Magnesium genommen?')==='supplements',coachFrageTyp('Habe ich gestern Magnesium genommen?'));

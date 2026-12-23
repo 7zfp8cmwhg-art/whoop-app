@@ -53,7 +53,7 @@ Grenzen: EKG braucht Finger am Band (kein Automatik-EKG moeglich), Blutdruck lie
 # Gestaltung seit Build 114 (23.12.2026)
 - Grau auf dunklerem Grau, eine Akzentfarbe für Daten, Türkis nur für Cardio, Grün/Gelb/Rot nur für Status.
 - Jeder Wert ist eine lange, dünne Zeile: Name links, Zahl rechts, Balken darunter. Nie zwei Spalten für Wertelisten. Einzige Ausnahme: Kalorien, Protein, Belastung stehen auf der Startseite nebeneinander.
-- Startseite: Ringe, Heute, Stress (Grafik immer offen), Energiekurve (zu, Tippen öffnet), Erholung, Schlaf (Grafik immer offen), dann ein Abstand und der Rest ohne Überschriften. Pace of Aging steht dort groß mit Bio-Alter.
+- Startseite: Ringe, Heute, Stress (Grafik immer offen), Energiekurve (zu, Tippen öffnet), Erholung, Schlaf (Grafik immer offen), dann ein Abstand und der Rest ohne Überschriften. Die Scores für Ernährung, Training und Basics sowie Krafttraining und Cardio stehen nicht auf der Startseite. Pace of Aging steht dort groß mit Bio-Alter.
 - Das Menü unten hat immer fünf Knöpfe und dieselbe Breite. Das Diktat ist eine Zeile unter Foto, Barcode, Suchen.
 - Vier Knopfarten: Hauptknopf, Nebenknopf, Zeilenknopf, Symbolknopf. Fünf Textarten: Einordnung, Hinweis, Berechnung, Daten, Verbessern.
 - Das Leuchten der Score-Bögen wächst mit dem Wert.
@@ -67,3 +67,8 @@ Grenzen: EKG braucht Finger am Band (kein Automatik-EKG moeglich), Blutdruck lie
 - Worker: `/auth/password` (nur mit Anmeldung), `/auth/logout`. Der Link `#pair=` ist entfernt.
 - E-Mail ändern (Build 119): `/auth/email` zieht Stand, Waage und Rechte auf die neue E-Mail um. Der alte Stand bleibt als Sicherheit liegen.
 - Neues Konto: drei Schritte (Über dich, Dein Ziel, Dein Band). `S.obStep` merkt sich den offenen Schritt. Unter 18 oder unter BMI 18,5 bietet der Start kein Abnehmen an.
+
+# Coach und Basics (Build 121, 23.12.2026)
+- `aktueller_stand` im Coach-Snapshot nennt jeden der letzten 14 Tage, auch ohne Training, dazu letztes Training, letzte Nacht, letztes Essen mit Abstand in Tagen.
+- Vom Chat-Verlauf gehen nur die letzten 12 Stunden an das Modell. Ältere Antworten machten den Coach veraltet.
+- Basics-Prozent (`hpParts`): genau die Punkte der Seite. Offene Haken zählen als offen, Cardio anteilig.
