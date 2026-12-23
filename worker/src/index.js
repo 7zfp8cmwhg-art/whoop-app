@@ -19,6 +19,8 @@
  * WHOOP API: https://api.prod.whoop.com
  */
 
+// Bewusst oeffentlich (steht so in index.html). Schuetzt keine persoenlichen Daten.
+const PUBLIC_TOKEN = "atlas-pub-9m3xR7q2";
 const WHOOP_TOKEN = "https://api.prod.whoop.com/oauth/oauth2/token";
 const WHOOP_API   = "https://api.prod.whoop.com/developer/v1";
 
@@ -101,7 +103,7 @@ export default {
     // Client-Auth: akzeptiert den öffentlichen Client-Token (bewusst NICHT geheim, steht so im index.html)
     // sowie optional in Cloudflare gesetzte CLIENT_TOKEN/APP_SECRET. So funktioniert die KI unabhängig davon,
     // ob CLIENT_TOKEN gesetzt wurde — echter Schutz = Quota + IP-Bremse + Budget-Sicherung, nicht dieser Token.
-    const acceptTokens = ["atlas-pub-9m3xR7q2", env.CLIENT_TOKEN, env.APP_SECRET].filter(Boolean);
+    const acceptTokens = [PUBLIC_TOKEN, env.CLIENT_TOKEN, env.APP_SECRET].filter(Boolean);
     const authOK = () => { const h = request.headers.get("Authorization") || ""; if (!h.startsWith("Bearer ")) return false; const t = h.slice(7); return acceptTokens.some((x) => safeEqual(t, x)); };
     // Developer-Zugang: Header X-Atlas-Dev == DEV_SECRET (eigenes, geheimes Secret; NICHT der öffentliche Client-Token)
     // → hebt das Gerät-Kontingent auf. Der globale Budget-Deckel bleibt als Notbremse aktiv.
@@ -187,6 +189,21 @@ export default {
       const tokenIsDev = async () => { const em = await tokenEmail(); return isDevEmail(em); };
       const YEAR = 60 * 60 * 24 * 365;
 
+      // WHOOP-Daten sind persoenlich: der oeffentliche Client-Token (steht in index.html) reicht dafuer NICHT (23.12.).
+      // Erlaubt: das Konto, das WHOOP verbunden hat; Developer-Mail; oder ein geheimes APP_SECRET / CLIENT_TOKEN (Kurzbefehl).
+      const whoopOwner = async () => {
+        if (isDev()) return true;
+        const h = request.headers.get("Authorization") || "", b = h.startsWith("Bearer ") ? h.slice(7) : "";
+        if (b && [env.APP_SECRET, env.CLIENT_TOKEN].filter((x) => x && x !== PUBLIC_TOKEN).some((x) => safeEqual(b, x))) return true;
+        const em = await tokenEmail(); if (!em) return false;
+        if (isDevEmail(em)) return true;
+        const o = await env.WHOOP_KV.get("whoop_owner"); return !!o && o === em;
+      };
+      // Bremse gegen Passwort-Raten: nur Fehlversuche zaehlen, je IP und je Konto (15 min). Kein Schreiben bei Erfolg.
+      const failKeys = (em) => ["lf:ip:" + (request.headers.get("CF-Connecting-IP") || "?"), "lf:em:" + em];
+      const loginBlocked = async (em) => { const [a, b] = failKeys(em); const [x, y] = await Promise.all([env.WHOOP_KV.get(a), env.WHOOP_KV.get(b)]); return n_(x) >= 10 || n_(y) >= 20; };
+      const loginFail = async (em) => { for (const k of failKeys(em)) { try { await env.WHOOP_KV.put(k, String(n_(await env.WHOOP_KV.get(k)) + 1), { expirationTtl: 900 }); } catch (e) {} } };
+
       if (url.pathname === "/auth/register" && request.method === "POST") {
         if (!authOK()) return json({ error: "unauthorized" }, 401);
         if (!env.WHOOP_KV) return json({ error: "storage_unavailable" }, 500);
@@ -194,6 +211,7 @@ export default {
         const em = emailNorm(email);
         if (!em || em.indexOf("@") < 1 || !password || String(password).length < 6) return json({ error: "invalid" }, 400);
         if (await env.WHOOP_KV.get("acct:" + em)) return json({ error: "exists" }, 409);
+        if (!(await ipGate(env, request.headers.get("CF-Connecting-IP") || "", "reg", 5))) return json({ error: "rate_limited" }, 429);
         const saltHex = toHex(crypto.getRandomValues(new Uint8Array(16)));
         const hash = await pbkdf2(String(password), saltHex);
         await env.WHOOP_KV.put("acct:" + em, JSON.stringify({ email: em, salt: saltHex, hash, created: Date.now() }));
@@ -207,11 +225,13 @@ export default {
         if (!env.WHOOP_KV) return json({ error: "storage_unavailable" }, 500);
         const { email, password } = await request.json().catch(() => ({}));
         const em = emailNorm(email);
-        const raw = em && (await env.WHOOP_KV.get("acct:" + em));
-        if (!raw) return json({ error: "no_account" }, 404);
+        if (!em || !password) return json({ error: "invalid" }, 400);
+        if (await loginBlocked(em)) return json({ error: "rate_limited" }, 429);
+        const raw = await env.WHOOP_KV.get("acct:" + em);
+        if (!raw) { await loginFail(em); return json({ error: "no_account" }, 404); }
         const acc = JSON.parse(raw);
         const hash = await pbkdf2(String(password || ""), acc.salt);
-        if (!safeEqual(hash, acc.hash)) return json({ error: "wrong_password" }, 401);
+        if (!safeEqual(hash, acc.hash)) { await loginFail(em); return json({ error: "wrong_password" }, 401); }
         const token = newToken();
         await env.WHOOP_KV.put("tok:" + token, em, { expirationTtl: YEAR });
         return json({ ok: true, token, email: em, dev: isDevEmail(em) });
@@ -409,14 +429,16 @@ export default {
           const nv = (x) => { const v = parseFloat(x); return isFinite(v) ? v : 0; };
           const items = (d.foods || []).map((f) => {
             const nut = {};
-            (f.foodNutrients || []).forEach((n) => { const id = n.nutrientNumber || n.number; if (id != null) nut[String(id)] = n.value; });
+            // Die Suche liefert nutrientId (1008 = kcal) UND die alte nutrientNumber (208). Unten stehen die Ids (23.12.: vorher nie ein Treffer).
+            (f.foodNutrients || []).forEach((n) => { const id = n.nutrientId || (n.nutrient && n.nutrient.id); if (id != null) nut[String(id)] = n.value != null ? n.value : n.amount; });
             const kcal = nv(nut["1008"]) || nv(nut["2047"]) || nv(nut["2048"]);
             const nm = (f.description || "").trim();
             if (!nm || !kcal) return null;
             const brand = (f.brandOwner || f.brandName || "").trim();
             const cap = (s) => s.replace(/\s+/g, " ").trim();
-            // Mikronährstoffe pro 100 g (USDA FDC-Nummern → App-Keys)
-            const MI = { vitd:"1114", mag:"1090", b12:"1178", fol:"1177", zinc:"1095", iron:"1089", b6:"1175", b2:"1166", vitc:"1162", sel:"1103", cho:"1180", cal:"1087", pot:"1092", fib:"1079" };
+            // Mikronährstoffe pro 100 g (USDA nutrientId → App-Keys)
+            const MI = { vitd:"1114", mag:"1090", b12:"1178", fol:"1177", zinc:"1095", iron:"1089", b6:"1175", b2:"1166", vitc:"1162", sel:"1103", cho:"1180", cal:"1087", pot:"1092", fib:"1079",
+              vita:"1106", vite:"1109", k1:"1185", b1:"1165", b3:"1167", b5:"1170", cop:"1098", man:"1101", pho:"1091", nao:"1093" };
             const mi100 = {};
             for (const kk in MI) { const val = nv(nut[MI[kk]]); if (val > 0) mi100[kk] = Math.round(val * 100) / 100; }
             return { name: cap(nm.charAt(0) + nm.slice(1).toLowerCase()) + (brand ? " · " + cap(brand) : ""),
@@ -442,6 +464,10 @@ export default {
 
       // ---- OAuth-Code -> Token ----
       if (url.pathname === "/exchange" && request.method === "POST") {
+        // Nur mit Atlas-Login. Ein schon verbundenes WHOOP darf nur sein Besitzer ersetzen.
+        const emX = await tokenEmail(); if (!emX) return json({ error: "login_required" }, 401);
+        { const o = await env.WHOOP_KV.get("whoop_owner"), has = o || (await env.WHOOP_KV.get("tokens"));
+          if (o ? o !== emX && !isDevEmail(emX) : has && devEmails.length && !isDevEmail(emX)) return json({ error: "forbidden" }, 403); }
         const { code, redirect_uri } = await request.json();
         if (!code || !redirect_uri) return json({ error: "missing code/redirect_uri" }, 400);
         const body = new URLSearchParams({
@@ -459,6 +485,7 @@ export default {
         if (!r.ok) return json({ error: "token_exchange_failed", status: r.status, detail: await r.text() }, 502);
         const tok = await r.json();
         await saveTokens(env, tok);
+        await env.WHOOP_KV.put("whoop_owner", emX);
         return json({ ok: true });
       }
 
@@ -543,7 +570,8 @@ export default {
         });
         if (!r.ok) return json({ error: "llm_error", detail: (await r.text()).slice(0, 300) }, 502);
         const d = await r.json();
-        const reply = (d.content && d.content[0] && d.content[0].text) || "";
+        const reply = llmText(d) + (d.stop_reason === "max_tokens" ? " …" : "");
+        if (!reply.trim()) return json({ error: "llm_empty" }, 502);
         if (!dev) await incQuota(env, q.key);
         return json({ reply, quota: { kind: "coach", used: q.used + 1, limit: q.limit } });
       }
@@ -627,7 +655,7 @@ export default {
         });
         if (!r2.ok) return json({ error: "vision_error", detail: (await r2.text()).slice(0, 300) }, 502);
         const d2 = await r2.json();
-        const txt = (d2.content && d2.content[0] && d2.content[0].text) || "";
+        const txt = llmText(d2);
         let parsed = null;
         try { const jm = txt.match(/\{[\s\S]*\}/); parsed = JSON.parse(jm ? jm[0] : txt); } catch (e) {}
         if (!parsed || !parsed.items) return json({ error: "parse_failed", raw: txt.slice(0, 300) }, 502);
@@ -700,7 +728,7 @@ export default {
           });
           if (!rq.ok) return json({ error: "llm_error", groq: gErr, detail: (await rq.text()).slice(0, 300) }, 502);
           const da = await rq.json();
-          raw = "{" + ((da.content && da.content[0] && da.content[0].text) || ""); actions = parse(raw); via = "anthropic";
+          raw = "{" + llmText(da); actions = parse(raw); via = "anthropic";
         }
         if (!actions) return json({ error: gErr ? "llm_error" : "bad_json", groq: gErr, text }, 502);
         return json({ ok: true, text, actions, via, groq: gErr || (env.GROQ_API_KEY ? "" : "kein_schluessel") });
@@ -728,7 +756,7 @@ export default {
 
       // ---- Daten für die App ----
       if (url.pathname === "/data" && request.method === "GET") {
-        if (!authOK()) return json({ error: "unauthorized" }, 401);
+        if (!(await whoopOwner())) return json({ error: "unauthorized" }, 401);
         const access = await getAccessToken(env);
         if (!access) return json({ error: "not_connected" }, 401);
         const data = await pullWhoop(access);
@@ -737,7 +765,7 @@ export default {
 
       // ---- Tagesplan: Arbeits-/Gym-Zonen aus WHOOP (für Kalender/Kurzbefehl) ----
       if (url.pathname === "/plan" && request.method === "GET") {
-        if (!authOK()) return json({ error: "unauthorized" }, 401);
+        if (!(await whoopOwner())) return json({ error: "unauthorized" }, 401);
         const access = await getAccessToken(env);
         if (!access) return json({ error: "not_connected" }, 401);
         const plan = await computePlan(access);
@@ -750,6 +778,9 @@ export default {
     }
   },
 };
+
+// Antworttext: alle Textbloecke (manche Modelle schicken zuerst einen Denk-Block)
+function llmText(d) { return ((d && d.content) || []).filter((b) => b && b.type === "text").map((b) => b.text || "").join(""); }
 
 // ---------- Token-Verwaltung ----------
 async function saveTokens(env, tok) {

@@ -409,7 +409,10 @@ final class AtlasBand: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                     refusals[tokHex] = nil; blockDropStart = dropped
                     lastTokenSig = tokHex
                     blockRecords = 0
-                    drainBatches += 1; flush()                       // erst sichern ...
+                    drainBatches += 1
+                    /* 23.12.: Nur quittieren, wenn der Block WIRKLICH auf dem iPhone liegt (z. B. Speicher voll).
+                       Sonst bleibt er auf dem Band und kommt beim naechsten Abgleich wieder. */
+                    if !flush() { log("Sichern fehlgeschlagen (Speicher voll?): Block bleibt auf dem Band"); buf.removeAll(keepingCapacity: true); endDrain(sendAbort: true); break }
                     write(WProto.batchAck(seq: nextSeq(), token: Array(inner[13..<21]), gen: gen))   // ... dann quittieren
                 } else if inner[2] == 3 { endDrain(sendAbort: false) }
             case 0x24:   // Befehlsantwort: [type][seq][cmd][origSeq][result]
@@ -543,8 +546,8 @@ final class AtlasBand: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     }
 
     // MARK: Speicher: Segmente [u16 Laenge][Rahmen-Inhalt]...
-    private func flush() {
-        guard buf.count > 0 else { return }
+    @discardableResult private func flush() -> Bool {
+        guard buf.count > 0 else { return true }
         if seg == nil {
             // Generation im Namen: ein Block wird immer mit dem Leser SEINES Bandes verarbeitet,
             // auch wenn nach einem Neustart oder Bandwechsel ein anderes verbunden ist
@@ -552,10 +555,12 @@ final class AtlasBand: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             FileManager.default.createFile(atPath: u.path, contents: nil)
             seg = try? FileHandle(forWritingTo: u); segURL = u; segBytes = 0
         }
-        guard let h = seg else { return }
-        h.seekToEndOfFile(); h.write(buf); h.synchronizeFile()
+        guard let h = seg else { return false }
+        // write(contentsOf:) meldet einen Fehler; das alte write() beendet die App bei vollem Speicher
+        do { let end = try h.seekToEnd(); do { try h.write(contentsOf: buf); try h.synchronize() } catch { try? h.truncate(atOffset: end); return false } } catch { return false }
         segBytes += buf.count; buf.removeAll(keepingCapacity: true)
         if segBytes > 2_000_000 { closeSegment() }
+        return true
     }
     private func closeSegment() {
         guard let h = seg, let u = segURL else { return }
