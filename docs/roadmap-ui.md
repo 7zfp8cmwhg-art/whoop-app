@@ -71,4 +71,12 @@ Grenzen: EKG braucht Finger am Band (kein Automatik-EKG moeglich), Blutdruck lie
 # Coach und Basics (Build 121, 23.12.2026)
 - `aktueller_stand` im Coach-Snapshot nennt jeden der letzten 14 Tage, auch ohne Training, dazu letztes Training, letzte Nacht, letztes Essen mit Abstand in Tagen.
 - Vom Chat-Verlauf gehen nur die letzten 12 Stunden an das Modell. Ältere Antworten machten den Coach veraltet.
-- Basics-Prozent (`hpParts`): genau die Punkte der Seite. Offene Haken zählen als offen, Cardio anteilig.
+- Basics (Build 122): alle Gewohnheiten stehen immer da, feste Reihenfolge nach Gewicht, alle abhakbar. Alle zählen im Prozent mit ihrem Gewicht (`hpParts`), Cardio anteilig. Kein Hinzufügen, kein Verschieben.
+
+# Herzseite (Build 122, 23.12.2026)
+
+- Reihenfolge: Fazit, Puls heute, Werte und Ziele, Rhythmus mit EKG, Blutdruck, Atlas fragen. Keine Alterung (steht auf der Startseite), keine Erholungskarte (steht unter Erholung).
+- Werte und Ziele: eine Zeile je Wert mit dem Ziel darunter. Kein Zielbild mit „Jetzt, Nächster Schritt, Optimum“.
+- Rhythmus im Schlaf und EKG: je eine Zeile mit Ergebnis und „n in Folge“. Einzelheiten nur nach dem Tippen. Keine Stundengrafik: Das Band liest einzelne Schläge nur in ruhigen Minuten, Lücken sind normal. Urteil ab 2 h.
+- Keine Prozentzahl für Messfehler. Unsichere Messungen heißen „Diese Messung ist unsicher.“
+- Ein auffälliges EKG bleibt im Fazit, bis es als ärztlich abgeklärt markiert ist, auch wenn spätere EKGs regelmäßig sind.
