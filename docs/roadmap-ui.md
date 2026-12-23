@@ -53,7 +53,7 @@ Grenzen: EKG braucht Finger am Band (kein Automatik-EKG moeglich), Blutdruck lie
 # Gestaltung seit Build 114 (23.12.2026)
 - Grau auf dunklerem Grau, eine Akzentfarbe für Daten, Türkis nur für Cardio, Grün/Gelb/Rot nur für Status.
 - Jeder Wert ist eine lange, dünne Zeile: Name links, Zahl rechts, Balken darunter. Nie zwei Spalten für Wertelisten. Einzige Ausnahme: Kalorien, Protein, Belastung stehen auf der Startseite nebeneinander.
-- Die Startseite zeigt alle Werte: Ringe, Heute, Stress, Energiekurve, Letzte Nacht, Weitere Scores, Langfristig.
+- Startseite: Ringe, Heute, Stress (Grafik immer offen), Energiekurve (zu, Tippen öffnet), Erholung, Schlaf (Grafik immer offen), dann ein Abstand und der Rest ohne Überschriften. Pace of Aging steht dort groß mit Bio-Alter.
 - Das Menü unten hat immer fünf Knöpfe und dieselbe Breite. Das Diktat ist eine Zeile unter Foto, Barcode, Suchen.
 - Vier Knopfarten: Hauptknopf, Nebenknopf, Zeilenknopf, Symbolknopf. Fünf Textarten: Einordnung, Hinweis, Berechnung, Daten, Verbessern.
 - Das Leuchten der Score-Bögen wächst mit dem Wert.
@@ -65,3 +65,5 @@ Grenzen: EKG braucht Finger am Band (kein Automatik-EKG moeglich), Blutdruck lie
 - Abmelden: erst hochladen, dann alles Lokale in die Ablage je Konto (IndexedDB `atlas_konten`), dann leeren. Rohdaten des Bandes: eigene Datenbank je Konto (`atlas_epdb`).
 - Anmelden holt zuerst den Stand vom Konto. Erst danach ändert sich etwas auf dem Gerät. Daten ohne Konto: Die App fragt, ob sie übernommen werden.
 - Worker: `/auth/password` (nur mit Anmeldung), `/auth/logout`. Der Link `#pair=` ist entfernt.
+- E-Mail ändern (Build 119): `/auth/email` zieht Stand, Waage und Rechte auf die neue E-Mail um. Der alte Stand bleibt als Sicherheit liegen.
+- Neues Konto: drei Schritte (Über dich, Dein Ziel, Dein Band). `S.obStep` merkt sich den offenen Schritt. Unter 18 oder unter BMI 18,5 bietet der Start kein Abnehmen an.

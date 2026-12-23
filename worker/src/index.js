@@ -179,13 +179,16 @@ export default {
       // Token verlaengert sich bei Benutzung (hoechstens 1 Schreibvorgang je Tag):
       // ein genutztes Geraet bleibt dauerhaft verbunden, ohne erneuten Login
       const tokenEmail = async () => { const h = request.headers.get("X-Atlas-Token") || ""; if (!h || !env.WHOOP_KV) return null;
-        const r = await env.WHOOP_KV.getWithMetadata("tok:" + h); const em = r && r.value; if (!em) return null;
+        const r = await env.WHOOP_KV.getWithMetadata("tok:" + h); const em0 = r && r.value; if (!em0) return null; const em = await acctX(em0);
         const today = new Date().toISOString().slice(0, 10);
-        if (!r.metadata || r.metadata.r !== today) { try { await env.WHOOP_KV.put("tok:" + h, em, { expirationTtl: 60 * 60 * 24 * 365, metadata: { r: today } }); } catch (e) {} }
+        if (em !== em0 || !r.metadata || r.metadata.r !== today) { try { await env.WHOOP_KV.put("tok:" + h, em, { expirationTtl: 60 * 60 * 24 * 365, metadata: { r: today } }); } catch (e) {} }
         return em; };
       // Developer-Accounts: per env DEV_EMAIL (kommagetrennt) markiert → unlimitierte KI/Uploads + Test-Funktionen, am Account statt am Gerät
       const devEmails = (env.DEV_EMAIL || "").toLowerCase().split(/[,;\s]+/).filter(Boolean);
       const isDevEmail = (em) => !!em && devEmails.indexOf(em) >= 0;
+      // Zusatz je Konto (23.12.): mv = E-Mail wurde geaendert, dev = Entwickler-Zugang mitgenommen. Alte Geraete-Schluessel fuehren so zum neuen Konto.
+      const acctX = async (em) => { let x = {}; try { x = JSON.parse((await env.WHOOP_KV.get("x:" + em)) || "{}"); } catch (e) {}
+        const to = x.mv || em; if (x.dev && devEmails.indexOf(to) < 0) devEmails.push(to); return to; };
       const tokenIsDev = async () => { const em = await tokenEmail(); return isDevEmail(em); };
       const YEAR = 60 * 60 * 24 * 365;
 
@@ -210,7 +213,7 @@ export default {
         const { email, password } = await request.json().catch(() => ({}));
         const em = emailNorm(email);
         if (!em || em.indexOf("@") < 1 || !password || String(password).length < 8 || String(password).length > 200) return json({ error: "invalid" }, 400);
-        if (await env.WHOOP_KV.get("acct:" + em)) return json({ error: "exists" }, 409);
+        if ((await env.WHOOP_KV.get("acct:" + em)) || (await acctX(em)) !== em) return json({ error: "exists" }, 409);
         if (!(await ipGate(env, request.headers.get("CF-Connecting-IP") || "", "reg", 5))) return json({ error: "rate_limited" }, 429);
         const saltHex = toHex(crypto.getRandomValues(new Uint8Array(16)));
         const hash = await pbkdf2(String(password), saltHex);
@@ -232,6 +235,7 @@ export default {
         const acc = JSON.parse(raw);
         const hash = await pbkdf2(String(password || ""), acc.salt);
         if (!safeEqual(hash, acc.hash)) { await loginFail(em); return json({ error: "wrong_password" }, 401); }
+        await acctX(em);
         const token = newToken();
         await env.WHOOP_KV.put("tok:" + token, em, { expirationTtl: YEAR });
         return json({ ok: true, token, email: em, dev: isDevEmail(em) });
@@ -247,6 +251,33 @@ export default {
         const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
         await env.WHOOP_KV.put("acct:" + em, JSON.stringify({ ...acc, email: em, salt, hash: await pbkdf2(String(password), salt), created: acc.created || Date.now(), changed: Date.now() }));
         return json({ ok: true, email: em });
+      }
+
+      // E-Mail des Kontos aendern: Stand, Waage und Rechte ziehen mit um. Der alte Stand bleibt als Sicherheit liegen.
+      if (url.pathname === "/auth/email" && request.method === "POST") {
+        const old = await tokenEmail();
+        if (!old) return json({ error: "unauthorized" }, 401);
+        const b = await request.json().catch(() => ({})), em = emailNorm(b.email), pw = String(b.password || "");
+        if (!em || em.indexOf("@") < 1 || pw.length < 8 || pw.length > 200) return json({ error: "invalid" }, 400);
+        if (em === old) return json({ error: "same" }, 400);
+        // Ziel gibt es schon: nur mit dessen Passwort und nur, wenn dort noch keine Tage liegen
+        const ex = await env.WHOOP_KV.get("acct:" + em);
+        if (ex) { if (await loginBlocked(em)) return json({ error: "rate_limited" }, 429);
+          const a = JSON.parse(ex); if (!safeEqual(await pbkdf2(pw, a.salt), a.hash)) { await loginFail(em); return json({ error: "exists" }, 409); }
+          let n = 0; try { n = Object.keys(JSON.parse((await env.WHOOP_KV.get("state:" + em)) || "{}").days || {}).length; } catch (e) { n = 1; }
+          if (n > 1) return json({ error: "has_data" }, 409); }
+        else if ((await acctX(em)) !== em && (await acctX(em)) !== old) return json({ error: "exists" }, 409);
+        const wasDev = isDevEmail(old);
+        for (const k of ["state:", "rev:", "build:", "withings:"]) { const v = await env.WHOOP_KV.get(k + old); if (v != null) await env.WHOOP_KV.put(k + em, v); else if (ex) await env.WHOOP_KV.delete(k + em); }
+        try { const tk = JSON.parse((await env.WHOOP_KV.get("withings:" + old)) || "null"); if (tk && tk.uid) await env.WHOOP_KV.put("wuid:" + tk.uid, em); } catch (e) {}
+        if ((await env.WHOOP_KV.get("whoop_owner")) === old) await env.WHOOP_KV.put("whoop_owner", em);
+        const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+        await env.WHOOP_KV.put("acct:" + em, JSON.stringify({ email: em, salt, hash: await pbkdf2(pw, salt), created: Date.now(), from: old }));
+        await env.WHOOP_KV.put("x:" + em, JSON.stringify({ dev: wasDev || undefined }));
+        await env.WHOOP_KV.put("x:" + old, JSON.stringify({ mv: em, dev: wasDev || undefined }));
+        await env.WHOOP_KV.put("tok:" + (request.headers.get("X-Atlas-Token") || ""), em, { expirationTtl: YEAR, metadata: { r: new Date().toISOString().slice(0, 10) } });
+        await env.WHOOP_KV.delete("acct:" + old);
+        return json({ ok: true, email: em, dev: wasDev });
       }
 
       // Abmelden: der Schluessel dieses Geraets gilt danach nicht mehr

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0E0F11">
-<meta name="atlas-build" content="116-2026-12-23i">
+<meta name="atlas-build" content="119-2026-12-23l">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -694,6 +694,9 @@ body.dark hr.hdiv,body.dark .hdiv{border:none;border-top:1px solid rgba(255,255,
 .acc-in{width:100%;max-width:380px}
 .acc-in input,.acc-in select{width:100%}
 .acc-in label{display:block;margin-bottom:4px}
+.ob-opt{display:block;width:100%;text-align:left;margin:0 0 8px;padding:14px 16px;border-radius:14px;background:var(--panel);color:var(--txt);border:0;box-shadow:none}
+.ob-opt b,.ob-opt span{display:block}.ob-opt span{font:400 13px/1.4 var(--sans);color:var(--mut2);margin-top:3px}
+.ob-opt[aria-checked=true]{box-shadow:inset 0 0 0 2px var(--acc)}
 .acc-apple{width:100%;background:#fff;color:#000;border:none;border-radius:14px;padding:14px;font:600 15px/1 var(--sans);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px} .acc-btns{display:flex;gap:10px;margin-top:6px} .acc-btn{flex:1;border-radius:14px;padding:14px;font:600 15px/1 var(--sans);cursor:pointer;transition:.15s;border:1.5px solid var(--purple);text-align:center} .acc-btn.pri{background:var(--purple);color:#17121f;border-color:var(--purple)} .acc-btn.pri:hover{filter:brightness(1.07)} .acc-btn.gho{background:transparent;color:var(--purple)} .acc-btn.gho:hover{background:rgba(179,167,236,.12)}
 .acc-or{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--mut)}
 .acc-or:before,.acc-or:after{content:"";flex:1;height:1px;background:var(--line)}
@@ -3414,13 +3417,13 @@ function stressTile(){
   return `<div class="panel" onclick="openStress('${curDate}')" style="cursor:pointer">
     <div class="between"><span class="sec-t" style="font-size:15px">Stress</span><span class="xs mut">${cal<5?`Lernt noch, ${cal} von 5 Tagen`:''}</span><span class="chev"></span></div>
     <div style="display:flex;gap:14px;margin-top:8px">${_stHalf('Tag',st.avg)}${_stHalf('Nacht',q?q.avg:null)}</div>
-    <div id="stTileChart" style="margin-top:10px">${stressChartSVG(st,w.heat,dd.heatAns||{},340,64,false,dd)}</div>
+    <div id="stTileChart" style="margin-top:10px">${stressChartSVG(st,w.heat,dd.heatAns||{},340,104,false,dd)}</div>
     <div class="xs mut" style="margin-top:8px;line-height:1.45">${escapeHtml(stressSummary(st,dd))}</div></div>`;}
 // Live: Kurven alle 20 s neu zeichnen (nur die Grafik, Scroll-Position bleibt)
 setInterval(()=>{if(!(WBLE.liveBuf||[]).length||document.visibilityState!=='visible'||_rBusy())return;
   try{const kk=todayStr(),dd=S.days[kk]||{},w=dd.whoop||{},st=w.stress;if(!st)return;
     const a=document.getElementById('stChartBox');if(a&&window._stK===kk)a.innerHTML=stressChartSVG(st,w.heat,dd.heatAns||{},360,0,true,dd);
-    const b=document.getElementById('stTileChart');if(b&&curDate===kk)b.innerHTML=stressChartSVG(st,w.heat,dd.heatAns||{},340,64,false,dd);}catch(e){}},20000);
+    const b=document.getElementById('stTileChart');if(b&&curDate===kk)b.innerHTML=stressChartSVG(st,w.heat,dd.heatAns||{},340,104,false,dd);}catch(e){}},20000);
 // gestapelter Balken: Zeit je Bereich, Beschriftung im Balken, wenn Platz ist
 function _stBar(lab,lo,mid,hi){const tot=lo+mid+hi;if(!tot)return '';const seg=[lo,mid,hi];
   return `<div style="margin-top:12px"><div class="between xs"><b>${lab}</b><span class="mut">${fmtH(tot/60)} gemessen</span></div>
@@ -3480,7 +3483,7 @@ function vDash(){
   let eo=false;try{eo=localStorage.getItem('atlas_ecurve')==='1';}catch(e){}
   html+=`<div class="panel"><div style="display:flex;align-items:center;gap:8px;cursor:pointer;min-height:28px" role="button" tabindex="0" aria-expanded="${eo}" onclick="toggleEcurve()"><div class="sec-t">Energiekurve</div>${eo?`${viBtn('energy')}`:''}<span class="chev" style="margin-left:auto;transform:rotate(${eo?-45:135}deg)"></span></div>
       ${eo?`<div id="ecurve" style="margin-top:4px">${energyInner()}</div>`:''}</div>`;
-  html+=dashNight()+dashScores(s,act)+dashLong();
+  html+=dashNight()+dashLong(dashScores(s,act));
   if(bodyChartModal)html+=bodyChartModalHTML();
   if(agingInfo)html+=agingBreakdownModal();
   return html;
@@ -3490,26 +3493,28 @@ function vDash(){
 function dashScores(s,act){
   const R=[['Ernährung','nut','nutScore'],['Training','train','train'],['Basics','huberman','basicScore']].filter(([,k])=>usageOn(k)||k==='huberman')
     .map(([n,k,t])=>{const v=act[k]&&s[k]!=null?Math.round(num(s[k])):null;return tile(n,v,{on:`openTrend('${t}')`,pct:v==null?0:v,sub:v==null?(k==='train'?'Heute kein Training':'Noch nichts eingetragen'):'von 100'});});
-  return R.length?sh('','Weitere Scores')+`<div class="trowlist">${R.join('')}</div>`:'';}
+  return R.join('');}
+/* STARTSEITE (23.12., Wunsch): Erholung, dann Schlaf mit immer offener Grafik, dann ein Abstand und der Rest ohne Ueberschriften. */
 function dashNight(){
-  const g5=num(wbleCfg().gen)===5,L=f=>whoopLatestFor(curDate,f),has=f=>L(f)!=null,dd=dayRO(curDate),h=num(L('sleepHours'))||num(dd.sleep.hours)||0,need=num(L('sleepNeed'))||sleepNeedCalc(curDate)||8;
-  return sh('','Letzte Nacht')+`<div class="trowlist">
-    ${tile('Schlafdauer',h?fmtH(h):null,{on:"go('sleep')",pct:h/need*100,sub:'Bedarf '+fmtH(need)})}
-    ${has('slDeep')?trendRow('slDeep','Tiefschlaf',fmtH(L('slDeep'))):''}${has('slRem')?trendRow('slRem','REM-Schlaf',fmtH(L('slRem'))):''}
+  const g5=num(wbleCfg().gen)===5,L=f=>whoopLatestFor(curDate,f),has=f=>L(f)!=null,h=num(L('sleepHours'))||num(dayRO(curDate).sleep.hours)||0,p=(f,u)=>has(f)?L(f)+' '+u:null;
+  return sh('','Erholung')+`<div class="trowlist">
     ${normTile('hrv','hrvMs','HRV','ms',0,-1)}${normTile('rhr','rhr','Ruhepuls','bpm',0,1)}${normTile('respRate','respRate','Atemfrequenz','/min',1,1)}
-    ${g5||has('spo2')?normTile('spo2','spo2','Blut-O₂','%',0,-1):''}${g5||has('skinTemp')?normTile('skin','skinTemp','Hauttemperatur','°C',1,0,{delta:1}):''}</div>`;}
-function dashLong(){
-  const wt=bodyState().wt,lw=wt[wt.length-1],tc=weightTrendCheck(),c7=cardio7At(curDate),vo=wVo2At(todayStr()),bl=(S.bp||[])[(S.bp||[]).length-1],ba=bpAvg7(),bv=ba||bl,bc=bv?bpClass(bv):null,p=paceOfAging();
+    ${g5||has('spo2')?normTile('spo2','spo2','Blut-O₂','%',0,-1):''}${g5||has('skinTemp')?normTile('skin','skinTemp','Hauttemperatur','°C',1,0,{delta:1}):''}</div>`
+  +sh('','Schlaf')+(h?sleepOverviewTile("go('sleep')")+`<div class="trowlist">
+    ${trendRow('sleepPerf','Schlafleistung',p('sleepPerf','%'),'Schlaf im Vergleich zum Bedarf')}${trendRow('sleepDebt','Schlafschuld',sleepNeedInfo(curDate).debt+' min','Zählt zum Bedarf heute')}
+    ${trendRow('sleepCons','Konsistenz',p('sleepCons','%'),'Gleiche Zeiten in 4 Nächten')}${trendRow('sleepEff','Effizienz',p('sleepEff','%'),'Anteil der Nacht im Schlaf')}</div>`
+  :'<div class="panel"><div class="sec-t">Keine Nacht gemessen</div><div class="xs mut" style="margin-top:6px;line-height:1.5">Trag das Band nachts. Am Morgen steht hier dein Schlaf.</div></div>');}
+function dashLong(scores){
+  const wt=bodyState().wt,lw=wt[wt.length-1],tc=weightTrendCheck(),c7=cardio7At(curDate),vo=wVo2At(todayStr()),bl=(S.bp||[])[(S.bp||[]).length-1],ba=bpAvg7(),bv=ba||bl,bc=bv?bpClass(bv):null;
   const goal=num(S.profile.trainDays)||5,ref=dayDate(curDate);let tr=0,ecg=null;
   for(let i=0;i<30;i++){const x=new Date(ref);x.setDate(ref.getDate()-i);const dd=S.days[todayStr(x)]||{};if(i<7&&(dd.training||[]).length)tr++;if(!ecg&&(dd.ecg||[]).length)ecg=dd.ecg[dd.ecg.length-1];}
-  return sh('','Langfristig','Diese Werte ändern sich über Wochen.')+`<div class="trowlist">
+  return `<div style="height:26px"></div>${agingCard()}<div class="trowlist">
     ${tile('Gewicht',lw?fmtDe(lw.v):null,{unit:'kg',on:"openBodyChart('wt')",sub:tc?(tc.pctWeek>0?'+':tc.pctWeek<0?'−':'±')+fmtDe(Math.abs(tc.pctWeek))+' % pro Woche':lw?'Letzter Wert':''})}
     ${tile('Krafttraining',tr,{unit:tr===1?'Tag':'Tage',on:"navTo('train')",pct:tr/goal*100,bar:tr>=goal?'var(--green)':'',sub:'In 7 Tagen, Ziel '+goal})}
     ${tile('Cardio',c7,{unit:'min',on:"openTrend('cardio')",pct:c7/HP_CARDIO_TARGET*100,bar:c7>=HP_CARDIO_TARGET?'var(--green)':'var(--acc2)',sub:'In 7 Tagen, Ziel '+HP_CARDIO_TARGET})}
     ${tile('VO₂max',vo?Math.round(vo.v):null,{on:'openVo2()',sub:vo?(vo.prelim?'Vorläufig, ':'')+'±'+vo.span:'Trag dein Profil vollständig ein'})}
     ${tile('Blutdruck',bv?bv.sys+'/'+bv.dia:null,{on:'openBPQuick()',col:bc&&bc.n!=='Ziel'?bc.col:'',sub:ba?'Schnitt aus 7 Tagen':bl?'Letzte Messung':'Noch keine Messung'})}
-    ${num(wbleCfg().gen)===5||ecg?tile('EKG',ecg?'<span>'+new Date(ecg.at).toLocaleDateString('de-DE',{day:'numeric',month:'short'})+'</span>':null,{on:'openEcg()',sub:ecg?'Letzte Messung':'Noch keine Messung'}):''}
-    ${tile('Pace of Aging',p.pace!=null?fmtDe(p.pace)+'×':null,{on:'toggleAgingInfo()',col:p.pace==null||p.pace===1?'':p.pace<1?'var(--green)':'var(--amber)',sub:p.pace==null?'Startet ab 21 Erholungen in 31 Tagen':p.pace<1?'Du alterst langsamer als normal':p.pace>1?'Du alterst schneller als normal':'Du alterst normal'})}</div>`;}
+    ${num(wbleCfg().gen)===5||ecg?tile('EKG',ecg?'<span>'+new Date(ecg.at).toLocaleDateString('de-DE',{day:'numeric',month:'short'})+'</span>':null,{on:'openEcg()',sub:ecg?'Letzte Messung':'Noch keine Messung'}):''}${scores||''}</div>`;}
 /* Kachel mit deinem Normalbereich: Der Punkt zeigt, wo der Wert der Nacht liegt. Gelb nur, wenn er deutlich
    (ab 2 Streuungen, wie auf der Herzseite) in die unguenstige Richtung abweicht. bad: 1 hoch, -1 niedrig, 0 beides. */
 function normTile(key,field,label,unit,dec,bad,o){o=o||{};const v=whoopLatestFor(curDate,field),b=v!=null?wBaseline(field,curDate,30):null,ok=b&&b.n>=5&&b.sd>0,z=ok?(num(v)-b.med)/b.sd:null;
@@ -3779,11 +3784,11 @@ const SLEEP_STAGE_DEF=[
   {k:'slLight',p:'light',n:'Leicht',c:'var(--sl-light)'},
   {k:'slDeep',p:'deep',n:'Tief',c:'var(--sl-deep)'},
 ];
-function sleepOverviewTile(){const got=whoopLatestFor(curDate,'sleepHours')||(day().sleep.hours||null);
+function sleepOverviewTile(on){const got=whoopLatestFor(curDate,'sleepHours')||(day().sleep.hours||null);
   const tot=SLEEP_STAGE_DEF.reduce((a,s)=>a+(whoopLatestFor(curDate,s.k)||0),0);
   const w=(S.days[curDate]||{}).whoop||{},el=_earlyLoadText(w),cu=_slCutText(w);
   return `<div class="panel">
-    <div class="between" style="margin-bottom:4px;cursor:pointer" onclick="openTrend('sleepHours')"><span class="sec-t">Letzte Nacht</span><span class="trow-cta">›</span></div>
+    <div class="between" style="margin-bottom:4px;cursor:pointer" role="button" tabindex="0" onclick="${on||"openTrend('sleepHours')"}"><span class="sec-t">Letzte Nacht</span><span class="trow-cta">›</span></div>
     ${cu?`<div class="xs" style="margin-top:6px;color:var(--amber);line-height:1.45">${cu}</div>`:''}
     ${tot>0?sleepHypnogram():'<div class="xs mut" style="margin-top:8px">Noch keine Phasendaten vom Tracker.</div>'}
     ${el?`<div class="xs mut" style="margin-top:10px;padding:9px 11px;border-radius:11px;background:var(--panel2);line-height:1.5">${el}</div>`:''}
@@ -7085,9 +7090,13 @@ function lbxOverview(){const A=Object.keys(bloodByMarker()).map(hxLab).filter(Bo
   const cur=A.filter(x=>!x.old),last=A.map(x=>x.date||'').sort().pop(),c3=F.filter(f=>f.lvl>=3).length,c2=F.filter(f=>f.lvl===2).length;
   return `<section class="panel hx-verdict"><h2 style="${c3?'color:var(--red)':c2?'color:var(--amber)':''}">${!cur.length?'Alle Werte sind zu alt für ein Fazit':c3?c3+(c3===1?' Punkt sollte':' Punkte sollten')+' abgeklärt werden':c2?c2+(c2===1?' Punkt':' Punkte')+' zum Beobachten':F.length?'Nichts Dringendes, aber Hinweise':'Keine Auffälligkeit in den aktuellen Werten'}</h2>
     <p>${cur.length} von ${A.length} Werten sind aktuell. Letzte Abnahme: ${_hxD(last)}</p>${hxCards('labor',F)}</section>`;}
-function agingPanel(){const p=paceOfAging(),b=bioAge(),f=fitnessAgeAt(todayStr()),fa=f.has?'<div class="xs mut" style="margin-top:6px">Fitness-Alter '+f.fa+' Jahre (±5).</div>':'';
-  const t=p.pace==null?(b.w&&b.w.wait?'Der erste Wert kommt am Sonntag.':'Startet ab 21 Erholungen in 31 Tagen. Du hast '+((b.w&&b.w.rec)||0)+'.'):p.pace<1?'Du alterst gerade langsamer als ein Jahr pro Jahr.':p.pace>1?'Du alterst gerade schneller als ein Jahr pro Jahr.':'Du alterst gerade ein Jahr pro Jahr.';
-  return `${hxSec('Alterung')}<div class="panel" role="button" tabindex="0" onclick="toggleAgingInfo()" style="cursor:pointer"><div class="between" style="gap:16px"><div style="flex:1;min-width:0"><div class="sec-t">Pace of Aging</div>${p.pace!=null?`<div style="font:650 30px/1.1 var(--sans);margin-top:6px;color:${p.pace<1?'var(--green)':p.pace>1?'var(--amber)':'var(--txt)'}">${fmtDe(p.pace)}×</div>`:''}<div class="xs mut" style="margin-top:6px;line-height:1.5">${t}</div>${fa}</div>${b.has?agingOrb():''}<span class="chev"></span></div></div>`+(agingInfo?agingBreakdownModal():'');}
+/* Grosse Ansicht: Pace links, Bio-Alter rechts. Gleich auf der Startseite und bei Herz. */
+function agingCard(){const p=paceOfAging(),b=bioAge(),f=fitnessAgeAt(curDate);
+  const t=p.pace==null?(b.w.wait?'Der erste Wert kommt am Sonntag.':'Atlas braucht 21 Erholungen in 31 Tagen.'):p.pace<1?'Du alterst gerade langsamer als ein Jahr pro Jahr.':p.pace>1?'Du alterst gerade schneller als ein Jahr pro Jahr.':'Du alterst gerade ein Jahr pro Jahr.';
+  return `<div class="panel" role="button" tabindex="0" onclick="toggleAgingInfo()" style="cursor:pointer"><div class="between"><span class="sec-t">Pace of Aging</span><span class="chev"></span></div>
+    <div class="between" style="gap:16px;margin-top:12px"><div style="flex:1;min-width:0"><div style="font:700 44px/1 var(--sans);letter-spacing:-.03em;color:${p.pace==null?'var(--mut)':p.pace<1?'var(--green)':p.pace>1?'var(--amber)':'var(--txt)'}">${p.pace!=null?fmtDe(p.pace)+'×':'–'}</div>
+      <div class="xs mut" style="margin-top:10px;line-height:1.5">${t}</div>${f.has?`<div class="xs mut" style="margin-top:6px">Fitness-Alter ${f.fa} Jahre (±5)</div>`:''}</div>${agingOrb()}</div></div>`;}
+function agingPanel(){return hxSec('Alterung')+agingCard()+(agingInfo?agingBreakdownModal():'');}
 function vHealthHub(){
   stackState();
   if(!/^(herz|stack|labor)$/.test(healthTab))healthTab='herz';   // "Heute" ist Teil der Herzseite (30.11.)
@@ -7178,7 +7187,7 @@ function vSettings(){
   // Reihenfolge: ansehen → du → womit Atlas misst → wie Atlas rechnet und aussieht → Sicherung
   let html=vh("Verwaltung","Einstellungen")+sh('','Ansehen')+list([row('history','Verlauf','Alle Werte als Grafik')]);
   html+=sh('','Du')+list([row('profile','Profil',`${fmtDe(p.weight)} kg, ${p.height} cm`),row('goals','Kalorienziel',(st?STG[st.ph].n:goalLabel(p.goal))+', so wird es berechnet'),row('trainset','Training',`${num(p.trainDays)||5} Kraft-Tage pro Woche`)]);
-  html+=sh('','Konto')+`<div class="panel"><div class="between" style="gap:12px"><b class="sm" style="min-width:0;overflow:hidden;text-overflow:ellipsis">${escapeHtml(syncEmail()||'Angemeldet')}</b><span class="xs mut flex0" id="syncBadge">${syncBadgeText()}</span></div><div class="xs mut" style="margin:4px 0 12px;line-height:1.5">Atlas sichert jede Änderung in deinem Konto.</div><div class="row" style="gap:8px"><button class="sec" onclick="openPassword()">Passwort ändern</button><button class="sec" onclick="atlasLogout()">Abmelden</button></div></div>`;
+  html+=sh('','Konto')+`<div class="panel"><div class="between" style="gap:12px"><b class="sm" style="min-width:0;overflow:hidden;text-overflow:ellipsis">${escapeHtml(syncEmail()||'Angemeldet')}</b><span class="xs mut flex0" id="syncBadge">${syncBadgeText()}</span></div><div class="xs mut" style="margin:4px 0 12px;line-height:1.5">Atlas sichert jede Änderung in deinem Konto.</div><div class="row" style="gap:8px"><button class="sec" onclick="openPassword()">Zugang ändern</button><button class="sec" onclick="atlasLogout()">Abmelden</button></div></div>`;
   html+=sh('','Geräte')+list([row('connections','Verbindungen','Band, Waage, Apple Health')]);
   html+=sh('',"Was in den Atlas Overall zählt")+usageSection();
   html+=sh('','Darstellung')+`<div class="dateseg lab-seg" role="group" aria-label="Darstellung"><button class="${dk?'':'on'}" aria-pressed="${!dk}" onclick="if(S.theme!=='light')toggleTheme()">Hell</button><button class="${dk?'on':''}" aria-pressed="${dk}" onclick="if(S.theme==='light')toggleTheme()">Dunkel</button></div>`;
@@ -9461,13 +9470,22 @@ async function _acctEnter(p,mine){
 let _tok401T=0;
 function _tok401(){if(_tok401T||!syncTok())return;_tok401T=setTimeout(async()=>{_tok401T=0;try{const r=await fetch(coachBase()+'/auth/me',{headers:syncHeaders()});
   if(r.status===401){_lsFlush();localStorage.removeItem('atlas_tok');showAccount();}}catch(e){}},4000);}
-window.openPassword=()=>{const r=document.createElement('div');r.id='pwRoot';r.className='coachmodal';r.innerHTML=`<div class="coachmodal-in"><div class="between"><h2 class="serif-it" style="font-size:21px">Passwort ändern</h2><button class="trend-x" onclick="document.getElementById('pwRoot').remove()" aria-label="Schließen">✕</button></div>
-  <div class="sm mut" style="margin:8px 0 14px;line-height:1.5">Mit deiner E-Mail und diesem Passwort meldest du dich auf anderen Geräten an.</div>
-  <input type="email" autocomplete="username" value="${escapeHtml(_acctBoot)}" readonly aria-label="E-Mail"><input id="pw_new" type="password" autocomplete="new-password" placeholder="Neues Passwort, mindestens 8 Zeichen" aria-label="Neues Passwort" style="margin-top:9px">
-  <div id="pw_st" class="xs mut" role="status" style="min-height:18px;margin-top:9px"></div><button style="width:100%;margin-top:6px" onclick="savePassword()">Speichern</button></div>`;document.body.appendChild(r);};
-window.savePassword=async()=>{const st=t=>{const x=document.getElementById('pw_st');if(x)x.textContent=t;},pw=($('#pw_new')||{}).value||'';if(pw.length<8)return st('Das Passwort braucht mindestens 8 Zeichen.');st('Wird gespeichert');
-  try{const r=await fetch(coachBase()+'/auth/password',{method:'POST',headers:syncHeaders(),body:JSON.stringify({password:pw})});
-    if(r.ok){document.getElementById('pwRoot')?.remove();flash('Passwort gespeichert');}else st(r.status===404?'Der Server kennt diese Funktion noch nicht. Er braucht ein Update.':'Das hat nicht geklappt ('+r.status+').');}catch(e){st('Keine Verbindung.');}};
+window.openPassword=()=>{const r=document.createElement('div');r.id='pwRoot';r.className='coachmodal';r.innerHTML=`<div class="coachmodal-in"><div class="between"><h2 class="serif-it" style="font-size:21px">Zugang ändern</h2><button class="trend-x" onclick="document.getElementById('pwRoot').remove()" aria-label="Schließen">✕</button></div>
+  <div class="sm mut" style="margin:8px 0 14px;line-height:1.5">Damit meldest du dich auf jedem Gerät an. Deine Daten bleiben gleich, auch mit einer neuen E-Mail.</div>
+  <form onsubmit="event.preventDefault();savePassword()"><label for="pw_em">E-Mail</label><input id="pw_em" type="email" inputmode="email" autocomplete="username" autocapitalize="none" value="${escapeHtml(_acctBoot)}"><label for="pw_new" style="display:block;margin-top:12px">Neues Passwort</label><input id="pw_new" type="password" autocomplete="new-password" placeholder="Mindestens 8 Zeichen">
+  <div id="pw_st" class="sm" role="status" style="min-height:20px;margin-top:9px;color:var(--amber)"></div><button type="submit" id="pw_go" style="width:100%;margin-top:6px">Speichern</button></form></div>`;document.body.appendChild(r);};
+window.savePassword=async()=>{const st=t=>{const x=document.getElementById('pw_st');if(x)x.textContent=t;},pw=($('#pw_new')||{}).value||'',em=(($('#pw_em')||{}).value||'').trim().toLowerCase(),btn=document.getElementById('pw_go');
+  if(em.indexOf('@')<1)return st('Gib deine E-Mail ein.');if(pw.length<8)return st('Das Passwort braucht mindestens 8 Zeichen.');
+  if(btn)btn.disabled=true;st('Wird gespeichert');
+  try{
+    if(!_acctBoot)await refreshDevStatus();
+    const move=em!==_acctBoot;
+    // Vor dem Umzug alles hochladen, sonst fehlt am neuen Konto der letzte Stand
+    if(move){await pushStateNow();if(_syncState!=='ok'){st('Atlas konnte deine Daten nicht sichern. Versuch es gleich noch einmal.');return;}}
+    const r=await fetch(coachBase()+(move?'/auth/email':'/auth/password'),{method:'POST',headers:syncHeaders(),body:JSON.stringify(move?{email:em,password:pw}:{password:pw})}),dj=await r.json().catch(()=>({}));
+    if(r.ok){if(move){_acctOwner(dj.email||em);S.account=Object.assign({},S.account,{method:'email',email:dj.email||em});save();}document.getElementById('pwRoot')?.remove();render();flash(move?'Dein Konto läuft jetzt auf '+(dj.email||em):'Passwort gespeichert');}
+    else st(r.status===404?'Der Server braucht erst ein Update.':({exists:'Diese E-Mail hat schon ein Konto. Nimm dessen Passwort oder eine andere E-Mail.',has_data:'In diesem Konto liegen schon Daten. Nimm eine andere E-Mail.',invalid:'E-Mail oder Passwort ist ungültig.',rate_limited:'Zu viele Versuche. Warte 15 Minuten.'})[dj.error]||'Das hat nicht geklappt ('+r.status+').');
+  }catch(e){st('Keine Verbindung.');}finally{if(btn)btn.disabled=false;}};
 window.atlasLogout=async function(){
   if(!confirm('Abmelden? Deine Daten bleiben in deinem Konto.'))return;
   if(!_acctBoot){await refreshDevStatus();if(!_acctBoot){flash('Keine Verbindung. Versuch es später.');return;}}
@@ -17549,21 +17567,35 @@ function showAccount(step){const old=document.getElementById('accRoot');if(old)o
 function ageFromBirthday(bd){const b=new Date(bd);if(isNaN(b.getTime()))return null;const nd=new Date();let mo=(nd.getFullYear()-b.getFullYear())*12+(nd.getMonth()-b.getMonth());if(nd.getDate()<b.getDate())mo--;return mo>=0?Math.floor(mo/12):null;}
 function ageValid(bd){const a=ageFromBirthday(bd);return a!=null&&a>=13&&a<100;}
 // Backend-Registrierung (best-effort, blockiert nie): legt/aktualisiert den Nutzer im Worker an, damit du (Dev) Nutzer & Daten exportieren kannst.
-function showProfileSetup(){if(document.getElementById('profRoot'))return;const p=S.profile||{};
+/* Start eines neuen Kontos in drei Schritten: Person, Ziel, Band. S.obStep merkt sich den offenen Schritt, falls die App dazwischen schliesst. */
+const OB_GOALS=[['cut','Abnehmen','Fett abbauen, 15 % unter deinem Verbrauch'],['recomp','Gewicht halten','So viel essen, wie du verbrauchst'],['leanbulk','Aufbauen','Muskeln aufbauen, 10 % über deinem Verbrauch']];
+/* Unter 18 oder unter BMI 18,5 bietet der Start kein Abnehmen an. */
+function obNoCut(){const p=S.profile||{},h=num(p.height)/100;return num(p.age)<18||(h>0&&num(p.weight)/(h*h)<18.5);}
+function showProfileSetup(step){step=num(step)||num(S.obStep)||1;document.getElementById('profRoot')?.remove();const p=S.profile||{},v=S.profileDone;
   const root=document.createElement('div');root.id='profRoot';
-  root.innerHTML=`<div class="acc-in">
-    <h2 class="serif-it" style="text-align:center;font-size:24px;margin:2px 0 4px">Dein Profil</h2>
-    <div class="sm mut" style="text-align:center;margin-bottom:18px;line-height:1.5">Daraus berechnet Atlas deine Kalorien und Pulszonen.</div>
-    <label>Geburtsdatum</label><input id="ps_bd" type="date" max="${todayStr()}" value="${p.birthday||''}">
-    <label style="margin-top:11px">Geschlecht</label><select id="ps_sex"><option value="m"${p.sex==='m'?' selected':''}>Mann</option><option value="f"${p.sex==='f'?' selected':''}>Frau</option></select>
-    <div class="row" style="margin-top:11px;gap:9px"><div style="flex:1"><label>Gewicht kg</label><input id="ps_w" type="number" inputmode="decimal" value="${S.profileDone?p.weight||'':''}" placeholder="80"></div><div style="flex:1"><label>Größe cm</label><input id="ps_h" type="number" inputmode="decimal" value="${S.profileDone?p.height||'':''}" placeholder="180"></div></div>
-    <button style="width:100%;margin-top:16px" onclick="finishProfileSetup()">Fertig</button>
-  </div>`;document.body.appendChild(root);}
-window.finishProfileSetup=()=>{const p=S.profile;const bd=($("#ps_bd").value||"").trim(),w=num($("#ps_w").value),h=num($("#ps_h").value);
-  if(!bd||!w||!h){flash('Bitte Geburtsdatum, Gewicht & Größe angeben');return;}
-  if(!ageValid(bd)){flash('Bitte ein gültiges Geburtsdatum eingeben (Alter 13–99)');return;}
-  p.birthday=bd;p.sex=$("#ps_sex").value;p.weight=w;p.height=h;p.age=ageFromBirthday(bd);
-  S.profileDone=true;try{logBody('wt',w);}catch(e){}save();const r=document.getElementById('profRoot');if(r)r.remove();render();flash('Willkommen bei Atlas!');};
+  const head=(t,s)=>`<div class="xs mut" style="text-align:center;margin-bottom:6px">Schritt ${step} von 3</div><h2 class="serif-it" style="text-align:center;font-size:24px;margin:0 0 4px">${t}</h2><div class="sm mut" style="text-align:center;margin-bottom:18px;line-height:1.5">${s}</div>`;
+  const back=`<button class="ghost" style="width:100%;margin-top:8px" onclick="showProfileSetup(${step-1})">Zurück</button>`;
+  const go=t=>`<div id="ps_st" class="sm" role="status" style="text-align:center;min-height:20px;margin-top:12px;color:var(--amber)"></div><button style="width:100%;margin-top:4px" onclick="obNext(${step})">${t}</button>`;
+  const sel=_obGoal||(S.obStep===3&&OB_GOALS.some(o=>o[0]===p.goal)?p.goal:'recomp');_obGoal=sel;if(!_obTd&&S.obStep===3)_obTd=num(p.trainDays);
+  root.innerHTML='<div class="acc-in">'+(step===1?head('Über dich','Daraus berechnet Atlas deine Kalorien und Pulszonen.')+`
+    <label for="ps_bd">Geburtsdatum</label><input id="ps_bd" type="date" max="${todayStr()}" value="${p.birthday||''}">
+    <label for="ps_sex" style="margin-top:11px">Geschlecht</label><select id="ps_sex"><option value="">Bitte wählen</option><option value="m"${v&&p.sex==='m'?' selected':''}>Mann</option><option value="f"${v&&p.sex==='f'?' selected':''}>Frau</option></select>
+    <div class="row" style="margin-top:11px;gap:9px"><div style="flex:1"><label for="ps_w">Gewicht kg</label><input id="ps_w" type="text" inputmode="decimal" value="${v?String(p.weight||'').replace('.',','):''}" placeholder="80"></div><div style="flex:1"><label for="ps_h">Größe cm</label><input id="ps_h" type="text" inputmode="decimal" value="${v?p.height||'':''}" placeholder="180"></div></div>`+go('Weiter')
+  :step===2?head('Dein Ziel','Danach richten sich Kalorien und Protein.')+`<div role="radiogroup" aria-label="Ziel">${OB_GOALS.filter(o=>o[0]!=='cut'||!obNoCut()).map(o=>`<button type="button" role="radio" class="ob-opt" aria-checked="${o[0]===sel}" data-g="${o[0]}" onclick="obGoal('${o[0]}')"><b>${o[1]}</b><span>${o[2]}</span></button>`).join('')}</div>
+    <label for="ps_td" style="margin-top:14px">Krafttraining pro Woche</label><select id="ps_td">${[2,3,4,5,6].map(n=>`<option value="${n}"${(_obTd||3)===n?' selected':''}>${n} Tage</option>`).join('')}</select>`+go('Weiter')+back
+  :head('Dein Band',wTransport()?'Das WHOOP-Band misst Puls, Schlaf und Erholung.':'Das Band koppelst du in der Atlas-App auf dem iPhone.')+(wTransport()?`<button style="width:100%" onclick="obDone(true)">Band verbinden</button><button class="sec" style="width:100%;margin-top:9px" onclick="obDone(false)">Später verbinden</button>`:`<button style="width:100%" onclick="obDone(false)">Fertig</button>`)+`<div class="xs mut" style="text-align:center;margin-top:12px;line-height:1.5">Du findest das Band später unter Einstellungen, Verbindungen.</div>`+back)+'</div>';
+  document.body.appendChild(root);root.scrollTop=0;}
+let _obGoal='',_obTd=0;
+window.obGoal=g=>{_obGoal=g;document.querySelectorAll('#profRoot .ob-opt').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.g===g)));};
+window.obNext=step=>{const p=S.profile,st=t=>{const x=document.getElementById('ps_st');if(x)x.textContent=t;},n=i=>parseFloat(String($(i).value||'').trim().replace(',','.'));
+  if(step===1){const bd=($('#ps_bd').value||'').trim(),sex=$('#ps_sex').value,w=n('#ps_w'),h=n('#ps_h');
+    if(!bd||!ageValid(bd))return st('Gib dein Geburtsdatum ein. Atlas geht ab 13 Jahren.');if(!sex)return st('Wähle dein Geschlecht.');
+    if(!(w>=30&&w<=300))return st('Gib dein Gewicht in Kilogramm ein.');if(!(h>=120&&h<=230))return st('Gib deine Größe in Zentimetern ein.');
+    const neu=!S.profileDone||num(p.weight)!==w;p.birthday=bd;p.sex=sex;p.weight=w;p.height=h;p.age=ageFromBirthday(bd);S.profileDone=true;if(neu)try{logBody('wt',w);}catch(e){}
+    if(_obGoal==='cut'&&obNoCut())_obGoal='recomp';S.obStep=2;}
+  else{p.goal=_obGoal||'recomp';p.trainDays=_obTd=num($('#ps_td').value)||3;S.obStep=3;}
+  save();showProfileSetup(S.obStep);};
+window.obDone=band=>{delete S.obStep;_obGoal='';_obTd=0;save();document.getElementById('profRoot')?.remove();if(band)active='whoopband';render();window.scrollTo(0,0);if(!band)flash('Willkommen bei Atlas!');};
 /* Pro-Popup bei erreichtem KI-Limit */
 window.showProModal=(kind)=>{if(document.getElementById('proRoot'))return;
   const root=document.createElement('div');root.id='proRoot';root.onclick=e=>{if(e.target===root)closePro();};
@@ -17643,7 +17675,7 @@ function init(){
   if(!syncTok()){showAccount();return;}
   if(!S.account||S.account.email!==_acctBoot&&_acctBoot){S.account=Object.assign({pro:true,createdAt:Date.now()},S.account,{method:'email',email:_acctBoot});save();}
   if(!S.onboarded){S.onboarded=true;S.usageConfigured=true;save();}
-  if(!S.profileDone&&!_acctHasLocal())showProfileSetup();
+  if(S.obStep||(!S.profileDone&&!_acctHasLocal()))showProfileSetup();
   // Eingeloggt? → Server-Stand ziehen (Account-Daten überschreiben lokal, wenn neuer)
   if(typeof pullState==='function'&&syncTok())pullState(false);
   // Beim Zurueckkehren in die App erneut holen: Eine Web-App auf dem Homescreen
