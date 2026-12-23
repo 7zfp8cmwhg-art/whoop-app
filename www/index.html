@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0E0F11">
-<meta name="atlas-build" content="115-2026-12-23h">
+<meta name="atlas-build" content="116-2026-12-23i">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1431,6 +1431,13 @@ const defDay=()=>({
   journal:"",feel:50
 });
 
+/* KONTO DIESES GERAETS (23.12.): atlas_owner = E-Mail, der die Daten hier gehoeren. Wechselt das Konto in einem
+   anderen Tab, schreibt dieser Tab nichts mehr und laedt neu. So mischen sich zwei Konten nie. */
+function _lsGet(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}}
+let _acctBoot=_lsGet('atlas_owner');
+function _acctMoved(){return _lsGet('atlas_owner')!==_acctBoot;}
+function _acctOwner(em){_acctBoot=em;try{localStorage.setItem('atlas_owner',em);localStorage.setItem('atlas_email',em);}catch(e){}}
+window.addEventListener('storage',e=>{if(e.key==='atlas_owner'&&_acctMoved()&&!window._acctSw)location.reload();});
 let S=load();
 try{_trainIds(S);}catch(e){}
 let curDate=todayStr();
@@ -1450,7 +1457,7 @@ function pruneOldPhotos(){const t=(typeof todayStr==='function')?todayStr():'';l
 /* Speichern auf dem Geraet: nicht bei jedem Tipp mehrere MB synchron schreiben,
    sondern gesammelt, sobald Ruhe ist (und immer beim Verlassen der App). */
 let _lsT=0;
-function _lsFlush(){clearTimeout(_lsT);_lsT=0;
+function _lsFlush(){clearTimeout(_lsT);_lsT=0;if(window._acctSw||_acctMoved())return;
   try{localStorage.setItem(LS,JSON.stringify(S));}
   catch(e){try{pruneOldPhotos();localStorage.setItem(LS,JSON.stringify(S));if(typeof flash==='function')flash('Speicher war voll — ältere Fotos entfernt, deine Daten sind gesichert');}
   catch(e2){if(typeof flash==='function')flash('Speicher voll — bitte Backup exportieren und App neu laden');}}}
@@ -4097,7 +4104,7 @@ window.saveProfile=()=>{const p=S.profile;
   if($("#p_td"))p.trainDays=num($("#p_td").value)||5;
   if($("#p_phil"))p.foodPhil=$("#p_phil").value;
   if($("#p_bf")){p.bodyFat=num($("#p_bf").value);p.bodyFatSrc=$("#p_bfs").value;}
-  logBody('bf',p.bodyFat);logBody('wt',p.weight);if(typeof registerAccount==='function')registerAccount();
+  logBody('bf',p.bodyFat);logBody('wt',p.weight);
   save();flash("Profil gespeichert");render()};
 // Körperzusammensetzung: Verlauf (ein Punkt je Datum, überschreibt gleiches Datum)
 function bodyState(){if(!S.body)S.body={measures:{},bf:[],wt:[]};if(!S.body.measures)S.body.measures={};if(!S.body.bf)S.body.bf=[];if(!S.body.wt)S.body.wt=[];return S.body;}
@@ -7171,6 +7178,7 @@ function vSettings(){
   // Reihenfolge: ansehen → du → womit Atlas misst → wie Atlas rechnet und aussieht → Sicherung
   let html=vh("Verwaltung","Einstellungen")+sh('','Ansehen')+list([row('history','Verlauf','Alle Werte als Grafik')]);
   html+=sh('','Du')+list([row('profile','Profil',`${fmtDe(p.weight)} kg, ${p.height} cm`),row('goals','Kalorienziel',(st?STG[st.ph].n:goalLabel(p.goal))+', so wird es berechnet'),row('trainset','Training',`${num(p.trainDays)||5} Kraft-Tage pro Woche`)]);
+  html+=sh('','Konto')+`<div class="panel"><div class="between" style="gap:12px"><b class="sm" style="min-width:0;overflow:hidden;text-overflow:ellipsis">${escapeHtml(syncEmail()||'Angemeldet')}</b><span class="xs mut flex0" id="syncBadge">${syncBadgeText()}</span></div><div class="xs mut" style="margin:4px 0 12px;line-height:1.5">Atlas sichert jede Änderung in deinem Konto.</div><div class="row" style="gap:8px"><button class="sec" onclick="openPassword()">Passwort ändern</button><button class="sec" onclick="atlasLogout()">Abmelden</button></div></div>`;
   html+=sh('','Geräte')+list([row('connections','Verbindungen','Band, Waage, Apple Health')]);
   html+=sh('',"Was in den Atlas Overall zählt")+usageSection();
   html+=sh('','Darstellung')+`<div class="dateseg lab-seg" role="group" aria-label="Darstellung"><button class="${dk?'':'on'}" aria-pressed="${!dk}" onclick="if(S.theme!=='light')toggleTheme()">Hell</button><button class="${dk?'on':''}" aria-pressed="${dk}" onclick="if(S.theme==='light')toggleTheme()">Dunkel</button></div>`;
@@ -7196,7 +7204,6 @@ window.devFoodTest=async()=>{const L=[];
   try{const b=await offBarcode('3017620422003');L.push((b?'✓':'✗')+' Barcode 3017620422003 (Nutella): '+(b?b.name+' ('+b.per100.kcal+' kcal, '+b.per100.p+'P/'+b.per100.c+'C/'+b.per100.f+'F)':'nicht gefunden'));}catch(e){L.push('✗ Barcode Fehler');}
   alert('Food-Pipeline-Test\n\n'+L.join('\n')+'\n\n(Foto-Vision separat testen: Mahlzeit fotografieren)');};
 window.devExportUsers=async()=>{try{const base=coachBase();if(!base){flash('Kein Backend');return;}const r=await fetch(base+"/admin/users",{headers:aiHeaders()});if(!r.ok){flash('Fehler '+r.status+(r.status===403?' — Dev-Zugang?':''));return;}const d=await r.json();await giveFile('atlas-nutzer-'+todayStr()+'.json',JSON.stringify(d,null,2));}catch(e){flash('Export fehlgeschlagen');}};
-window.devResetOnboarding=()=>{S.account=null;S.onboarded=false;S.profileDone=false;S.usageConfigured=false;S.dev=false;S.devKey='';save();render();if(typeof showAccount==='function')showAccount();};
 function usageRow(it,last){const on=usageOn(it.k),lk=it.locked;
   return `<div class="between" style="align-items:center;padding:9px 0${last?'':';border-bottom:1px solid var(--line)'}">
     <span class="sm" style="font-weight:600;display:flex;align-items:center;gap:7px">${it.n}${lk?'<span class="xs mut" style="font-weight:400">immer an</span>':''}</span>
@@ -9395,41 +9402,85 @@ const AI_FREE={coach:10,food:2}; // Gratisplan: Gesamt-Anzahl, danach Premium (u
 function deviceId(){if(!S.deviceId){S.deviceId=Date.now().toString(36)+Math.random().toString(36).slice(2,10);save();}return S.deviceId;}
 function aiHeaders(){const c=whoopCfg();const tok=(c.token||"").trim()||ATLAS_AI_TOKEN;const h={"Content-Type":"application/json","X-Atlas-Device":deviceId(),"Authorization":"Bearer "+tok};if(S.dev&&S.devKey)h["X-Atlas-Dev"]=S.devKey;const st=(typeof syncTok==='function')?syncTok():'';if(st)h["X-Atlas-Token"]=st;return h;}
 /* ===== Account & Cloud-Sync: Daten hängen am eingeloggten Account (Server), nicht nur am Gerät ===== */
-function syncTok(){try{return localStorage.getItem('atlas_tok')||'';}catch(e){return '';}}
+function syncTok(){return _acctMoved()?'':_lsGet('atlas_tok');}
 function syncEmail(){try{return localStorage.getItem('atlas_email')||'';}catch(e){return '';}}
 function syncHeaders(){const h=aiHeaders();const t=syncTok();if(t)h['X-Atlas-Token']=t;return h;}
 let _syncState='';
 function setSyncState(s){_syncState=s;const el=document.getElementById('syncBadge');if(el)el.textContent=syncBadgeText();}
-function syncBadgeText(){if(!syncTok())return 'Nicht eingeloggt';return _syncState==='saving'?'Speichere…':_syncState==='error'?'Sync-Fehler':_syncState==='offline'?'Offline — lokal gesichert':'Synchronisiert ✓';}
-window.atlasAuth=async function(mode){
-  const em=(($('#au_email')||{}).value||'').trim(),pw=(($('#au_pw')||{}).value||'');
-  if(!em||em.indexOf('@')<1){flash('E-Mail eingeben');return;}
-  if(!pw||pw.length<6){flash('Passwort min. 6 Zeichen');return;}
-  const base=coachBase();const st=document.getElementById('au_status');
-  if(!base){const m='Kein Backend erreichbar — Login geht nur in der hochgeladenen/Online-Version.';if(st)st.textContent=m;flash(m);return;}
-  const call=async(m)=>{if(st)st.textContent=(m==='register'?'Erstelle Konto…':'Melde an…');const r=await fetch(base+'/auth/'+m,{method:'POST',headers:aiHeaders(),body:JSON.stringify({email:em,password:pw})});const dj=await r.json().catch(()=>({}));return {r,dj,m};};
-  try{
-    let {r,dj,m}=await call(mode);
-    // Nur noch EIN Konto (deins). Frueher wurde bei "kein Konto" still ein neues
-    // angelegt — ein Tippfehler in der E-Mail landete so in einem leeren Zweitkonto.
-    if(!r.ok&&m==='login'&&dj.error==='no_account'){if(st)st.textContent='Kein Konto mit dieser E-Mail — Tippfehler?';return;}
-    else if(!r.ok&&m==='register'&&dj.error==='exists'){({r,dj,m}=await call('login'));}
-    if(!r.ok){const msg=dj.error==='wrong_password'?'Falsches Passwort.':dj.error==='invalid'?'E-Mail/Passwort ungültig (min. 6 Zeichen).':dj.error==='no_account'?'Kein Konto gefunden.':dj.error==='rate_limited'?'Zu viele Versuche. Warte 15 Minuten.':dj.error==='storage_unavailable'?'Server-Speicher (KV) fehlt in Cloudflare.':'Fehler ('+r.status+')';if(st)st.textContent=msg;flash(msg);return;}
-    try{localStorage.setItem('atlas_tok',dj.token);localStorage.setItem('atlas_email',dj.email);}catch(e){}
-    if(m==='register'){await pushStateNow();}else{await pullState(true);}
-    if(dj.dev){S.dev=true;try{localStorage.setItem('atlas_dev','1');}catch(e){}S.account=S.account||{method:'email',email:dj.email,createdAt:Date.now()};S.account.pro=true;S.account.dev=true;save();if(st)st.textContent='Developer-Zugang aktiv ✓';flash('Developer-Zugang aktiv — alle Freigaben, unbegrenzte KI & Uploads ✓');}
-    else{S.dev=false;try{localStorage.removeItem('atlas_dev');}catch(e){}if(!S.account)S.account={method:'email',email:dj.email,pro:false,createdAt:Date.now()};S.account.email=dj.email;save();flash(m==='register'?'Konto erstellt ✓':'Eingeloggt ✓');}
-    const _ar=document.getElementById('accRoot');
-    if(_ar){_ar.remove();render();return;}
-    render();
-  }catch(e){if(st)st.textContent='Netzwerkfehler — bist du online?';flash('Netzwerkfehler');}
+function syncBadgeText(){if(!syncTok())return 'Nicht angemeldet';return _syncState==='saving'?'Sichert':_syncState==='error'?'Nicht gesichert':_syncState==='offline'?'Offline, auf dem Gerät gesichert':'Gesichert';}
+window.atlasAuth=async function(){
+  const st=t=>{const x=document.getElementById('au_status');if(x)x.textContent=t||'';},btn=document.getElementById('au_go');
+  const em=(($('#au_email')||{}).value||'').trim().toLowerCase(),pw=(($('#au_pw')||{}).value||''),reg=_authMode==='register';
+  if(em.indexOf('@')<1)return st('Gib deine E-Mail ein.');
+  if(!pw)return st('Gib dein Passwort ein.');
+  if(reg&&pw.length<8)return st('Das Passwort braucht mindestens 8 Zeichen.');
+  if(btn)btn.disabled=true;st(reg?'Konto wird erstellt':'Anmeldung läuft');
+  try{const r=await fetch(coachBase()+'/auth/'+(reg?'register':'login'),{method:'POST',headers:aiHeaders(),body:JSON.stringify({email:em,password:pw})}),dj=await r.json().catch(()=>({}));
+    if(!r.ok||!dj.token){st(({wrong_password:'Das Passwort stimmt nicht.',no_account:'Zu dieser E-Mail gibt es kein Konto.',exists:'Diese E-Mail hat schon ein Konto. Melde dich an.',invalid:'E-Mail oder Passwort ist ungültig.',rate_limited:'Zu viele Versuche. Warte 15 Minuten.'})[dj.error]||'Der Server antwortet nicht richtig ('+r.status+').');return;}
+    const p={tok:dj.token,em:dj.email,dev:!!dj.dev},local=_acctHasLocal();
+    if(local&&!_acctBoot){_authPend=p;showAccount('own');return;}
+    await _acctEnter(p,local&&_acctBoot===p.em);
+  }catch(e){st('Keine Verbindung. Prüfe dein Internet.');}
+  finally{if(btn)btn.disabled=false;}
 };
-window.copyPairLink=async function(){const t=syncTok();if(!t)return;const u=location.origin+location.pathname+'#pair='+t;
-  try{await navigator.clipboard.writeText(u);flash('Link kopiert');}catch(e){prompt('Link für das neue Gerät:',u);}};
-window.atlasLogout=function(){if(!confirm('Abmelden? Deine getrackten Daten bleiben auf diesem Gerät. Zum Weiternutzen wieder einloggen.'))return;try{localStorage.removeItem('atlas_tok');localStorage.removeItem('atlas_email');}catch(e){}_syncState='';S.dev=false;try{localStorage.removeItem('atlas_dev');}catch(e){}S.account=null;save();flash('Abgemeldet');const r=document.getElementById('foodRoot');if(r)r.remove();if(typeof showAccount==='function')showAccount();render();};
-async function refreshDevStatus(){if(!syncTok()||!coachBase())return;try{const r=await fetch(coachBase()+'/auth/me',{headers:syncHeaders()});if(!r.ok)return;const dj=await r.json().catch(()=>({}));if(!dj||!dj.ok)return;if(dj.dev){S.dev=true;try{localStorage.setItem('atlas_dev','1');}catch(e){}if(S.account){S.account.dev=true;S.account.pro=true;}}else{S.dev=false;try{localStorage.removeItem('atlas_dev');}catch(e){}}save();if(typeof render==='function')render();}catch(e){}}
+let _authMode='login',_authPend=null;
+window.authMode=m=>{_authMode=m;const em=($('#au_email')||{}).value||'';showAccount();const x=$('#au_email');if(x)x.value=em;};
+window.authOwn=async mine=>{const st=t=>{const x=document.getElementById('au_status');if(x)x.textContent=t;};if(!_authPend)return;st('Deine Daten werden geladen');
+  try{await _acctEnter(_authPend,mine);}catch(e){st('Das hat nicht geklappt. Prüfe dein Internet und versuch es noch einmal.');}};
+function _acctReload(){location.reload();}
+function _acctHasLocal(){return Object.keys(S.days||{}).some(k=>dayHasData(S.days[k]))||['supplements','meds','peptides','bp','bloods','myFoods'].some(k=>(S[k]||[]).length>0);}
+/* Ablage je Konto auf dem Geraet: Beim Abmelden wandert alles Lokale dorthin, bei der Anmeldung desselben Kontos kommt es zurueck.
+   So geht auch ohne Netz nichts verloren, und das naechste Konto beginnt leer. */
+function _acctDb(mode,fn){return new Promise((res,rej)=>{const o=indexedDB.open('atlas_konten',1);o.onupgradeneeded=()=>o.result.createObjectStore('k');o.onerror=()=>rej(o.error);
+  o.onsuccess=()=>{const db=o.result,t=db.transaction('k',mode),q=fn(t.objectStore('k'));t.oncomplete=()=>{db.close();res(q.result);};t.onerror=t.onabort=()=>{db.close();rej(t.error);};};});}
+const _acctKeys=()=>Object.keys(localStorage).filter(k=>/^atlas/.test(k)&&!/^atlas_(tok|email|owner|dev|last|lm)$/.test(k));
+async function _acctStash(em){_lsFlush();window._acctSw=true;const ls={};_acctKeys().forEach(k=>{ls[k]=localStorage.getItem(k);});ls[LS]=JSON.stringify(S);
+  await _acctDb('readwrite',s=>s.put({at:Date.now(),ls},em||'ohne-konto-'+Date.now()));
+  _acctKeys().forEach(k=>localStorage.removeItem(k));localStorage.setItem('atlas_epdb','atlas_whoop_'+uid());}
+async function _acctUnstash(em){const x=await _acctDb('readonly',s=>s.get(em));if(!x||!x.ls||!x.ls[LS])return false;
+  _acctKeys().forEach(k=>localStorage.removeItem(k));Object.keys(x.ls).forEach(k=>localStorage.setItem(k,x.ls[k]));
+  await _acctDb('readwrite',s=>s.delete(em));return true;}
+/* Anmeldung abschliessen. ZUERST den Stand vom Konto holen, erst danach am Geraet etwas aendern.
+   mine = die Daten auf diesem Geraet gehoeren zu diesem Konto. */
+async function _acctEnter(p,mine){
+  let r=null;for(let i=0;i<4;i++){r=await fetch(coachBase()+'/state',{headers:Object.assign(aiHeaders(),{'X-Atlas-Token':p.tok})});if(r.status!==401)break;await new Promise(x=>setTimeout(x,1500));}
+  if(!r.ok)throw new Error('state '+r.status);
+  const dj=await r.json(),srv=dj&&dj.state&&typeof dj.state==='object'?dj.state:null,local=_acctHasLocal(),before=_acctBoot||_lsGet('atlas_last');
+  if(mine&&local){if(!_acctBoot)localStorage.removeItem(LS_BASE);_lsFlush();window._acctSw=true;}
+  else{
+    if(local)await _acctStash(_acctBoot);window._acctSw=true;
+    if(!(await _acctUnstash(p.em))){
+      localStorage.removeItem(LS_BASE);
+      if(srv){localStorage.setItem(LS,JSON.stringify(Object.assign(defState(),srv)));_syncBaseSet(srv);}else localStorage.removeItem(LS);}
+    // Das Band des vorigen Kontos nicht weiter auslesen
+    if(before&&before!==p.em){const P=wAtlasPlug();if(P)try{await P.forget();}catch(e){}}
+  }
+  localStorage.setItem('atlas_tok',p.tok);localStorage.removeItem('atlas_last');if(p.dev)localStorage.setItem('atlas_dev','1');else localStorage.removeItem('atlas_dev');
+  _acctOwner(p.em);_acctReload();}
+// Anmeldung abgelaufen? Zweimal pruefen, erst dann den Login zeigen. Die Daten bleiben auf dem Geraet.
+let _tok401T=0;
+function _tok401(){if(_tok401T||!syncTok())return;_tok401T=setTimeout(async()=>{_tok401T=0;try{const r=await fetch(coachBase()+'/auth/me',{headers:syncHeaders()});
+  if(r.status===401){_lsFlush();localStorage.removeItem('atlas_tok');showAccount();}}catch(e){}},4000);}
+window.openPassword=()=>{const r=document.createElement('div');r.id='pwRoot';r.className='coachmodal';r.innerHTML=`<div class="coachmodal-in"><div class="between"><h2 class="serif-it" style="font-size:21px">Passwort ändern</h2><button class="trend-x" onclick="document.getElementById('pwRoot').remove()" aria-label="Schließen">✕</button></div>
+  <div class="sm mut" style="margin:8px 0 14px;line-height:1.5">Mit deiner E-Mail und diesem Passwort meldest du dich auf anderen Geräten an.</div>
+  <input type="email" autocomplete="username" value="${escapeHtml(_acctBoot)}" readonly aria-label="E-Mail"><input id="pw_new" type="password" autocomplete="new-password" placeholder="Neues Passwort, mindestens 8 Zeichen" aria-label="Neues Passwort" style="margin-top:9px">
+  <div id="pw_st" class="xs mut" role="status" style="min-height:18px;margin-top:9px"></div><button style="width:100%;margin-top:6px" onclick="savePassword()">Speichern</button></div>`;document.body.appendChild(r);};
+window.savePassword=async()=>{const st=t=>{const x=document.getElementById('pw_st');if(x)x.textContent=t;},pw=($('#pw_new')||{}).value||'';if(pw.length<8)return st('Das Passwort braucht mindestens 8 Zeichen.');st('Wird gespeichert');
+  try{const r=await fetch(coachBase()+'/auth/password',{method:'POST',headers:syncHeaders(),body:JSON.stringify({password:pw})});
+    if(r.ok){document.getElementById('pwRoot')?.remove();flash('Passwort gespeichert');}else st(r.status===404?'Der Server kennt diese Funktion noch nicht. Er braucht ein Update.':'Das hat nicht geklappt ('+r.status+').');}catch(e){st('Keine Verbindung.');}};
+window.atlasLogout=async function(){
+  if(!confirm('Abmelden? Deine Daten bleiben in deinem Konto.'))return;
+  if(!_acctBoot){await refreshDevStatus();if(!_acctBoot){flash('Keine Verbindung. Versuch es später.');return;}}
+  flash('Atlas sichert deine Daten');await pushStateNow();
+  if(_syncState!=='ok'&&!confirm('Die Sicherung hat nicht geklappt. Neue Einträge bleiben auf diesem Gerät. Sie kommen zurück, wenn du dich hier wieder anmeldest. Trotzdem abmelden?'))return;
+  const em=_acctBoot,h=syncHeaders();
+  try{await _acctStash(em);}catch(e){window._acctSw=false;flash('Abmelden hat nicht geklappt.');return;}
+  try{await Promise.race([fetch(coachBase()+'/auth/logout',{method:'POST',headers:h}),new Promise(r=>setTimeout(r,4000))]);}catch(e){}
+  try{['atlas_tok','atlas_email','atlas_owner','atlas_dev'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('atlas_last',em);}catch(e){}
+  _acctReload();};
+async function refreshDevStatus(){if(!syncTok()||!coachBase())return;try{const r=await fetch(coachBase()+'/auth/me',{headers:syncHeaders()});if(!r.ok)return;const dj=await r.json().catch(()=>({}));if(!dj||!dj.ok)return;if(dj.email&&!_acctMoved()&&_acctBoot!==dj.email)_acctOwner(dj.email);if(dj.dev){S.dev=true;try{localStorage.setItem('atlas_dev','1');}catch(e){}if(S.account){S.account.dev=true;S.account.pro=true;}}else{S.dev=false;try{localStorage.removeItem('atlas_dev');}catch(e){}}save();if(typeof render==='function')render();}catch(e){}}
 window.refreshDevStatus=refreshDevStatus;
-window.checkDevStatus=async function(){const base=coachBase();if(!base){flash('Kein Backend erreichbar');return;}if(!syncTok()){flash('Gerät erst verbinden (Cloud-Sync)');return;}try{const r=await fetch(base+'/auth/me',{headers:syncHeaders()});if(r.status===404){flash('Worker VERALTET — bitte aktuellen worker.js in Cloudflare deployen (Code, nicht nur Variable)');return;}const dj=await r.json().catch(()=>({}));if(!r.ok){flash('Fehler '+r.status+((dj&&dj.error)?' ('+dj.error+')':''));return;}if(dj.dev){S.dev=true;try{localStorage.setItem('atlas_dev','1');}catch(e){}if(S.account){S.account.dev=true;S.account.pro=true;}save();flash('✓ Developer-Zugang aktiv — Limits aufgehoben');render();}else{S.dev=false;try{localStorage.removeItem('atlas_dev');}catch(e){}save();flash((dj.devEmailSet?'Deine Mail „'+(dj.email||'')+'" steht NICHT in DEV_EMAIL':'DEV_EMAIL ist im Worker gar nicht gesetzt')+' — bitte in Cloudflare prüfen');render();}}catch(e){flash('Netzwerkfehler');}};
+window.checkDevStatus=async function(){const base=coachBase();if(!base){flash('Kein Backend erreichbar');return;}if(!syncTok()){flash('Melde dich zuerst an');return;}try{const r=await fetch(base+'/auth/me',{headers:syncHeaders()});if(r.status===404){flash('Worker VERALTET — bitte aktuellen worker.js in Cloudflare deployen (Code, nicht nur Variable)');return;}const dj=await r.json().catch(()=>({}));if(!r.ok){flash('Fehler '+r.status+((dj&&dj.error)?' ('+dj.error+')':''));return;}if(dj.dev){S.dev=true;try{localStorage.setItem('atlas_dev','1');}catch(e){}if(S.account){S.account.dev=true;S.account.pro=true;}save();flash('✓ Developer-Zugang aktiv — Limits aufgehoben');render();}else{S.dev=false;try{localStorage.removeItem('atlas_dev');}catch(e){}save();flash((dj.devEmailSet?'Deine Mail „'+(dj.email||'')+'" steht NICHT in DEV_EMAIL':'DEV_EMAIL ist im Worker gar nicht gesetzt')+' — bitte in Cloudflare prüfen');render();}}catch(e){flash('Netzwerkfehler');}};
 /* ===== ABGLEICH ZWISCHEN GERAETEN: Drei-Wege-Merge =====
    Jedes Geraet merkt sich den zuletzt mit dem Konto abgestimmten Stand
    (Basis). Beim Abgleich wird je Feld entschieden: Hat nur eine Seite etwas
@@ -9598,13 +9649,13 @@ async function pullState(preferServer,_try){if(!syncTok())return;
   const run=(async()=>{const gen=_syncGen;
   try{const r=await fetch(coachBase()+'/state',{headers:syncHeaders()});
     if(gen!==_syncGen||_pushing){if((_try||0)<3){_pulling=null;return pullState(preferServer,(_try||0)+1);}return;}
-    if(r.status===401){try{localStorage.removeItem('atlas_tok');localStorage.removeItem('atlas_email');}catch(e){}return;}
+    if(r.status===401){_tok401();return;}
     const d0=await r.json().catch(()=>null),bs=_syncBaseGet();
     // Cloudflare kann bis ~60 s einen aelteren Stand liefern: nie mit einem Stand
     // zusammenfuehren, der aelter ist als unser letzter abgestimmter (sonst gilt Neues als geloescht)
     if(!preferServer&&d0&&d0.state&&bs&&num(d0.state._srev)<num(bs._srev)&&(window._staleN=(window._staleN||0)+1)<=6){setSyncState('saving');setTimeout(()=>pullState(false),8000);return;}
     window._staleN=0;
-    if(r.status===401){try{localStorage.removeItem('atlas_tok');localStorage.removeItem('atlas_email');}catch(e){}return;}
+    if(r.status===401){_tok401();return;}
     const d=d0||{};
     if(d&&d.state&&typeof d.state==='object'){
       const srv=d.state,srv0=JSON.parse(JSON.stringify(srv)),pre=S;   // Kopie: merge3 teilt Objekte mit srv, das Ableiten aendert sie
@@ -9614,7 +9665,7 @@ async function pullState(preferServer,_try){if(!syncTok())return;
       S=m;_syncBaseSet(srv0);if(!preferServer)_wAfterMerge();else _wMixFrom=null;
       const changedLocal=!_deq(S,pre),needPush=!_deq(S,Object.assign(defState(),srv0));
       try{if(localStorage.getItem('atlas_dev')==='1')S.dev=true;}catch(e){}
-      try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}
+      _lsFlush();
       if(changedLocal){bumpVer();if(typeof render==='function')try{render();}catch(e){}}
       if(needPush){_pulling=null;await pushStateNow();}else setSyncState('ok');
     } else { _pulling=null;await pushStateNow(); }
@@ -9668,7 +9719,7 @@ async function pushStateNow(){if(!syncTok())return;
         if(mx&&!_deq(S,mx))pushStateDebounced();}
       else{S._srev=out._srev;S._smod=out._smod;_syncBaseSet(out);}
       if(rj&&rj.reload)atlasCheckUpdate(true);
-      try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}
+      _lsFlush();
       setSyncState('ok');
     }else if(r.status===409){const rj=await r.json().catch(()=>({}));
       if(rj&&rj.error==='conflict'){window._syncConflict=(window._syncConflict||0)+1;   // anderes Geraet war schneller: neu holen, zusammenfuehren, erneut
@@ -10491,7 +10542,7 @@ function applyWithings(d){let n=0;const b=bodyState(),rows=[];
   if(n&&lw)S.profile.weight=lw.v;if(n&&lf){S.profile.bodyFat=lf.v;S.profile.bodyFatSrc='meas';}
   if(grps)applyWiComp(grps);if(n)bumpVer();return n;}
 function _wiSt(){S.withingsSync=S.withingsSync||{connected:false,at:0,n:0};return S.withingsSync;}
-window.connectWithings=async()=>{if(!syncTok()){flash('Gerät erst verbinden (Cloud-Sync)');return;}
+window.connectWithings=async()=>{if(!syncTok()){flash('Melde dich zuerst an');return;}
   try{const r=await fetch(DEFAULT_BACKEND+'/withings/start',{method:'POST',headers:syncHeaders()});const j=await r.json().catch(()=>({}));
     if(j.error==='withings_not_configured'){flash('Withings ist im Worker noch nicht eingerichtet');return;}
     if(!r.ok||!j.url){flash('Verbinden fehlgeschlagen ('+r.status+(j.detail||j.error?': '+String(j.detail||j.error).slice(0,90):'')+')');return;}
@@ -11862,7 +11913,7 @@ const _wEpDb={
   _p:null,mem:new Map(),lastErr:'',loadErr:false,fails:0,partial:false,
   _open(){
     if(!this._p)this._p=new Promise((res,rej)=>{
-      try{const r=indexedDB.open('atlas_whoop',1);
+      try{const r=indexedDB.open(localStorage.getItem('atlas_epdb')||'atlas_whoop',1);
         r.onupgradeneeded=()=>{r.result.createObjectStore('ep');};
         r.onsuccess=()=>{const db=r.result;db.onclose=()=>{this._p=null;};db.onversionchange=()=>{try{db.close();}catch(e){}this._p=null;};res(db);};
         r.onerror=()=>rej(r.error);}catch(e){rej(e);}
@@ -17289,7 +17340,7 @@ function vWhoopBand(){
   else h+=`<button style="width:100%" onclick="whoopBandSync()">${live?'Jetzt abgleichen':'Verbinden'}</button>
       <div class="row" style="gap:8px;margin-top:8px"><button class="sec" style="flex:1;margin:0" onclick="${live?'whoopBandDisconnect()':'whoopBandAbort()'}">${live?'Trennen':'Abbrechen'}</button><button class="ghost" style="flex:1;margin:0;white-space:nowrap" onclick="whoopBandForget()">Vergessen</button></div>`;
   if(cfg.lastSync&&T)h+=`<div class="xs mut" style="margin-top:12px">Letzter Abgleich ${hm(cfg.lastSync)}${cfg.lastRecords?`, ${nDe(cfg.lastRecords)} Messungen`:''}.</div>`;
-  if(T&&!syncTok())h+=`<div class="xs" style="margin-top:8px;color:var(--amber);line-height:1.5">Dieses Gerät ist nicht mit der Cloud verbunden. Die Banddaten bleiben nur hier.</div>`;
+  if(T&&!syncTok())h+=`<div class="xs" style="margin-top:8px;color:var(--amber);line-height:1.5">Du bist nicht angemeldet. Die Banddaten bleiben nur auf diesem Gerät.</div>`;
   h+=`</div>`;setTimeout(_wLiveUi,0);
   if(!paired)h+=`<div class="panel"><b class="sec-t">Bevor du koppelst</b><div class="xs mut" style="margin-top:8px;line-height:1.6">Schließ die WHOOP-App. Das Band erlaubt nur eine Verbindung.<br>Verbinde es danach nicht mehr mit der WHOOP-App. Eine neue Firmware kann die Daten ändern.<br>Ein gebrauchtes Band muss der Verkäufer zuerst aus seinem Konto entfernen.</div></div>`;
   if(paired&&num(cfg.gen)===5&&wAtlasPlug())h+=box('bnight','Eine Nacht fehlt',`<div class="xs mut" style="margin:4px 0 12px;line-height:1.5">Das Band speichert die Messwerte einige Tage. Atlas holt die letzte Nacht noch einmal ab.</div><button class="sec" style="width:100%" onclick="wRecoverNight()">Letzte Nacht zurückholen</button>`);
@@ -17315,18 +17366,8 @@ function vConnections(){
     +conn(ICONS['whoop'],'WHOOP-Band','Direkt per Bluetooth, ohne Abo',hasBand?(b.lastSync?'Aktiv':'Gekoppelt'):'Einrichten',hasBand,'whoopband')
     +conn(ICONS['scale'],'Withings-Waage','Gewicht und Körperfett',hasScale?'Aktiv':'Einrichten',hasScale,'withings')
     +conn(ICONS['rec'],'Apple Health','Schritte, Gewicht, Blutdruck',hasHealth?'Aktiv':'Einrichten',hasHealth,'healthkit')
-    +conn(ICONS['whoop'],'WHOOP-Export','Frühere Daten einmal einlesen',ref?ref.days+' Tage':'Einlesen',!!ref,'whoopimport')+'</div>'+sh('','Cloud');
-  // Bis zum Login (naechster Schritt) haengt die Sicherung am Geraete-Link
-  html+=`<div class="panel">`;
-  if(syncTok())html+=`<div class="sm mut" style="line-height:1.5">Aktiv. Atlas sichert jede Änderung.</div>
-      <button class="ghost" style="width:100%;margin-top:12px" onclick="copyPairLink()">Link für ein neues Gerät kopieren</button>
-      <div class="xs mut" style="margin-top:6px;line-height:1.45">Öffne den Link auf dem neuen Gerät. Gib ihn nicht weiter, er öffnet deine Daten.</div>`;
-  else html+=`<div class="sm mut" style="line-height:1.5">Dieses Gerät ist noch nicht verbunden. Kopiere auf dem anderen Gerät unter Verbindungen den Link. Öffne ihn hier.</div>
-      <details style="margin-top:10px"><summary class="xs mut" style="cursor:pointer">Stattdessen mit E-Mail verbinden</summary>
-      <input id="au_email" type="email" inputmode="email" placeholder="E-Mail" autocomplete="email" style="margin-top:10px">
-      <input id="au_pw" type="password" placeholder="Passwort" autocomplete="current-password" style="margin-top:8px">
-      <button style="width:100%;margin-top:10px" onclick="atlasAuth('login')">Verbinden</button><div class="xs mut" id="au_status" style="margin-top:8px"></div></details>`;
-  return html+`</div>`;
+    +conn(ICONS['whoop'],'WHOOP-Export','Frühere Daten einmal einlesen',ref?ref.days+' Tage':'Einlesen',!!ref,'whoopimport')+'</div>';
+  return html;
 }
 /* Aerztlicher Report (22.11.): eine HTML-Datei zum Teilen/Drucken. Nur gemessene/eingetragene Werte, mit Datum
    und Quelle; keine Scores, keine Deutung. Teilen ueber das iOS-Teilen-Menue (Web Share), sonst Download. */
@@ -17447,61 +17488,6 @@ function flash(msg){const f=e("div",{role:"status",style:"position:fixed;top:cal
 function applyTheme(){if(document.body)document.body.classList.toggle('dark',S.theme!=='light');}
 window.toggleTheme=()=>{S.theme=(S.theme!=='light')?'light':'dark';save();applyTheme();render();};
 /* ===== FIRST-RUN ONBOARDING (verpflichtend, nicht überspringbar) ===== */
-let obIndex=0;
-function scanCardOB(){return `<div style="position:relative;height:140px;border-radius:14px;overflow:hidden;background:#16171b;display:flex;align-items:center;justify-content:center">
-  <svg viewBox="0 0 200 140" style="position:absolute;inset:0;width:100%;height:100%" fill="none" stroke="#93A4EC" stroke-width="2.4" stroke-linecap="round"><path d="M20 40 V22 H38"/><path d="M180 40 V22 H162"/><path d="M20 100 V118 H38"/><path d="M180 100 V118 H162"/></svg>
-  <div style="font:800 30px/1 var(--sans);color:#fff;position:relative;z-index:1">642 <span style="font:500 14px/1 var(--sans);color:var(--mut)">kcal</span></div>
-  <div class="ob-scanline"></div>
-  <div style="position:absolute;top:11px;left:11px;background:rgba(0,0,0,.55);border-radius:999px;padding:5px 11px;font:600 11px/1 var(--sans);color:#fff;display:flex;align-items:center;gap:6px"><span style="width:6px;height:6px;border-radius:50%;background:var(--blue);animation:obpulse 1.3s infinite"></span>Erkannt in 2 s</div></div>
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><div style="text-align:left"><b style="font-size:15px">Hähnchen-Bowl</b><div style="font:400 12px/1.3 var(--sans);color:var(--mut)">automatisch erkannt</div></div></div>
-  <div style="display:flex;gap:6px;margin-top:11px"><span class="ob-mchip" style="--c:var(--green)">52g P</span><span class="ob-mchip" style="--c:var(--blue)">38g C</span><span class="ob-mchip" style="--c:var(--amber)">19g F</span></div>`;}
-function obSlides(){
-  const curve=`<svg viewBox="0 0 360 168" style="width:100%;display:block"><defs><linearGradient id="obeg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(147,164,236,.36)"/><stop offset="1" stop-color="rgba(147,164,236,0)"/></linearGradient></defs><path d="M14.0,69.9C17.3,68.6 27.0,64.4 33.5,62.1C40.0,59.7 46.5,56.8 53.1,56.0C59.6,55.1 66.1,55.6 72.6,57.2C79.1,58.9 85.6,62.7 92.1,65.9C98.6,69.1 105.1,73.3 111.6,76.6C118.2,79.9 124.7,83.0 131.2,85.7C137.7,88.5 144.2,91.7 150.7,93.0C157.2,94.3 163.7,94.9 170.2,93.3C176.7,91.6 183.3,86.6 189.8,83.2C196.3,79.7 202.8,74.5 209.3,72.4C215.8,70.3 222.3,69.9 228.8,70.5C235.3,71.2 241.8,74.1 248.4,76.5C254.9,78.9 261.4,82.4 267.9,85.1C274.4,87.7 280.9,88.5 287.4,92.4C293.9,96.2 300.4,103.3 306.9,108.2C313.5,113.2 320.0,118.2 326.5,122.1C333.0,126.0 342.7,130.0 346.0,131.6 L346.0,144 L14.0,144 Z" fill="url(#obeg)"/><path d="M14.0,69.9C17.3,68.6 27.0,64.4 33.5,62.1C40.0,59.7 46.5,56.8 53.1,56.0C59.6,55.1 66.1,55.6 72.6,57.2C79.1,58.9 85.6,62.7 92.1,65.9C98.6,69.1 105.1,73.3 111.6,76.6C118.2,79.9 124.7,83.0 131.2,85.7C137.7,88.5 144.2,91.7 150.7,93.0C157.2,94.3 163.7,94.9 170.2,93.3C176.7,91.6 183.3,86.6 189.8,83.2C196.3,79.7 202.8,74.5 209.3,72.4C215.8,70.3 222.3,69.9 228.8,70.5C235.3,71.2 241.8,74.1 248.4,76.5C254.9,78.9 261.4,82.4 267.9,85.1C274.4,87.7 280.9,88.5 287.4,92.4C293.9,96.2 300.4,103.3 306.9,108.2C313.5,113.2 320.0,118.2 326.5,122.1C333.0,126.0 342.7,130.0 346.0,131.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="189.8" cy="83.2" r="5.2" fill="#93A4EC" stroke="#0d0e12" stroke-width="2.2"/><circle cx="53.1" cy="56.0" r="3.6" fill="#D6A24E"/><text x="14.0" y="162" text-anchor="middle" font-size="10" fill="#5C606A">6</text><text x="131.2" y="162" text-anchor="middle" font-size="10" fill="#5C606A">12</text><text x="248.4" y="162" text-anchor="middle" font-size="10" fill="#5C606A">18</text><text x="346.0" y="162" text-anchor="middle" font-size="10" fill="#5C606A">24</text></svg>`;
-  const plate=`<div style="position:relative;height:150px;border-radius:14px;overflow:hidden;background:#16171b"><svg viewBox="0 0 200 150" style="position:absolute;inset:0;width:100%;height:100%"><defs><radialGradient id="obplate" cx="45%" cy="36%" r="72%"><stop offset="0" stop-color="#ffffff"/><stop offset="68%" stop-color="#efefe9"/><stop offset="100%" stop-color="#d3d3cb"/></radialGradient><radialGradient id="obwell" cx="46%" cy="40%" r="72%"><stop offset="0" stop-color="#f7f7f2"/><stop offset="100%" stop-color="#e4e4dd"/></radialGradient></defs><ellipse cx="100" cy="90" rx="58" ry="12" fill="rgba(0,0,0,.45)"/><ellipse cx="100" cy="78" rx="60" ry="46" fill="url(#obplate)"/><ellipse cx="100" cy="76" rx="41" ry="31" fill="url(#obwell)"/><ellipse cx="100" cy="76" rx="41" ry="31" fill="none" stroke="rgba(0,0,0,.06)" stroke-width="1.4"/><path d="M64 60 A46 34 0 0 1 132 52" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".65"/></svg><svg viewBox="0 0 200 150" style="position:absolute;inset:0;width:100%;height:100%" fill="none" stroke="#93A4EC" stroke-width="2.4" stroke-linecap="round"><path d="M20 42 V24 H38"/><path d="M180 42 V24 H162"/><path d="M20 108 V126 H38"/><path d="M180 108 V126 H162"/></svg><div class="ob-scanline"></div><div style="position:absolute;top:11px;left:11px;background:rgba(0,0,0,.55);border-radius:999px;padding:5px 11px;font:600 11px/1 var(--sans);color:#fff;display:flex;align-items:center;gap:6px"><span style="width:6px;height:6px;border-radius:50%;background:var(--blue);animation:obpulse 1.3s infinite"></span>Analysiere…</div></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><div style="text-align:left"><b style="font-size:15px">Hähnchen-Bowl</b><div style="font:400 12px/1.3 var(--sans);color:var(--mut)">erkannt</div></div><div style="font:800 22px/1 var(--sans)">642 <span style="font:500 13px/1 var(--sans);color:var(--mut)">kcal</span></div></div>
-      <div style="display:flex;gap:6px;margin-top:11px"><span class="ob-mchip" style="--c:var(--green)">52g P</span><span class="ob-mchip" style="--c:var(--blue)">38g C</span><span class="ob-mchip" style="--c:var(--amber)">19g F</span></div>`;
-  const pace=`<div class="ob-paceglow"><svg viewBox="0 0 160 160" style="position:absolute;inset:0;width:100%;height:100%"><defs><linearGradient id="obpg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#93A4EC"/><stop offset="1" stop-color="#9C8DE0"/></linearGradient></defs><circle cx="80" cy="80" r="68" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/><circle cx="80" cy="80" r="68" fill="none" stroke="url(#obpg)" stroke-width="3" stroke-linecap="round" stroke-dasharray="300 128" transform="rotate(-90 80 80)"/></svg><div style="position:relative;z-index:1"><div class="ob-pace">31,4</div><div style="font:600 9px/1 var(--sans);color:var(--mut);margin-top:5px">Bio-Alter</div></div></div>`;
-  return `
-  <div class="ob-slide"><div class="ob-slidein">
-    <div class="ob-coin"><img src="${ATLAS_TRI}" alt=""></div>
-    <div class="ob-wordmark">ATLAS <span>ONE</span></div>
-    <div class="ob-h1">Mach das<br>Unmessbare trackbar.</div>
-    <div class="ob-lead"><b>Training, Ernährung, Recovery, Labor, Supplements</b> — alles über dich, an einem Ort. Zusammengeführt in einem Score.</div>
-    <button class="ob-cta" onclick="obGo(1)">Los geht’s</button>
-  </div></div>
-  <div class="ob-slide"><div class="ob-slidein">
-    <div class="ob-kick">Energiekurve</div>
-    <div class="ob-h1">Plane nach Daten.</div>
-    <div class="ob-lead">Wann habe ich Energie? Wann bin ich am leistungsfähigsten?</div>
-    <div class="ob-card">${curve}</div>
-    <div class="ob-quote">Veränderung braucht eine Richtung. <b>Steuern kannst du nur, was messbar ist</b> — wir messen es.</div>
-  </div></div>
-  <div class="ob-slide"><div class="ob-slidein">
-    <div class="ob-kick g">Ernährung</div>
-    <div class="ob-h1">Scanne dein Essen<br>in Sekunden.</div>
-    <div class="ob-lead"><b>Kein Eintragen mehr.</b> Foto machen — Atlas erkennt Kalorien, Makros und deine <b>Nährstoff-Mängel</b>.</div>
-    <div class="ob-card" style="padding:14px">${scanCardOB()}</div>
-    <div class="ob-quote">Finde die Mängel — und gleiche sie gezielt aus. <b>Auf’s Gramm genau.</b></div>
-  </div></div>
-  <div class="ob-slide"><div class="ob-slidein">
-    <div class="ob-coin" style="width:104px;height:104px"><img src="${ATLAS_TRI}" alt=""></div>
-    <div class="ob-kick p" style="margin-top:20px">Dein KI-Coach</div>
-    <div class="ob-h1" style="margin-top:8px">Frag Atlas.</div>
-    <div class="ob-lead"><b>Live-Empfehlungen</b> auf jede Frage — mit Blick auf all deine Daten.</div>
-    <div style="width:100%;margin-top:18px;display:flex;flex-direction:column">
-      <div class="ob-chat me">Was soll ich heute trainieren?</div>
-      <div class="ob-chat">Deine Recovery ist bei 82 % — heute passt Kraft. Bestes Fenster: 16:30–18:00. Push/Pull, ~14 Sätze.</div>
-      <div class="ob-chat me">Warum bin ich müde?</div>
-    </div>
-  </div></div>`;
-}
-window.obGo=n=>{const t=document.getElementById('obTrack');if(!t)return;const N=t.children.length;obIndex=Math.max(0,Math.min(N-1,n));obApply();};
-function obApply(){const t=document.getElementById('obTrack'),dz=document.getElementById('obDots'),br=document.getElementById('obBar');if(!t)return;const N=t.children.length;t.style.transform='translateX('+(-obIndex*100)+'%)';if(dz)[...dz.children].forEach((d,k)=>d.classList.toggle('on',k===obIndex));if(br){if(obIndex===0)br.style.display='none';else{br.style.display='flex';br.innerHTML=obIndex===N-1?'<button class="ob-btn" onclick="obFinish()">Jetzt nutzen</button>':'<button class="ob-btn" onclick="obGo('+(obIndex+1)+')">Weiter</button>';}}const sl=t.children[obIndex];if(sl)sl.scrollTop=0;}
-window.obFinish=()=>{S.onboarded=true;save();const r=document.getElementById('obRoot');if(r)r.remove();render();if(!profileComplete())showProfileSetup();};
-function initOnboarding(){const t=document.getElementById('obTrack'),dz=document.getElementById('obDots');if(!t||!dz)return;const N=t.children.length;dz.innerHTML='';for(let k=0;k<N;k++){const d=document.createElement('div');d.className='ob-dot'+(k===0?' on':'');dz.appendChild(d);}obIndex=0;obApply();
-  let sx=0,drag=false;const mv=e=>{if(!drag)return;const dx=e.clientX-sx;t.style.transform='translateX(calc('+(-obIndex*100)+'% + '+dx+'px))';};const up=e=>{if(!drag)return;drag=false;t.style.transition='';const dx=e.clientX-sx,M=t.children.length;if(dx<-50&&obIndex<M-1)obGo(obIndex+1);else if(dx>50&&obIndex>0)obGo(obIndex-1);else obApply();window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);};
-  t.onpointerdown=e=>{if(obIndex===0)return;drag=true;sx=e.clientX;t.style.transition='none';window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);};}
-function showOnboarding(){if(document.getElementById('obRoot')||S.onboarded)return;const root=document.createElement('div');root.id='obRoot';root.innerHTML='<div class="ob-in"><div class="ob-dots" id="obDots"></div><div class="ob-track" id="obTrack">'+obSlides()+'</div><div class="ob-bar" id="obBar"></div></div>';document.body.appendChild(root);initOnboarding();}
 let DEMO_SEED=false; // wird im Demo-Build auf true gesetzt → füllt Beispieldaten
 function seedDemo(){
   Object.assign(S.profile,{weight:82,height:183,age:27,sex:'m',activity:1.55,goal:'leancut',bodyFat:15,bodyFatSrc:'meas'});
@@ -17542,48 +17528,42 @@ function seedDemo(){
 /* ===== KONTO · PROFIL-PFLICHT · PRO-STATUS ===== */
 function isPro(){return true;}   // Nur-fuer-mich-App: alles freigeschaltet
 function profileComplete(){const p=S.profile||{};return !!(S.profileDone&&p.birthday&&p.sex&&num(p.weight)&&num(p.height));}
-function showAccount(){if(document.getElementById('accRoot')||S.account)return;
-  const root=document.createElement('div');root.id='accRoot';
-  root.innerHTML=`<div class="acc-in">
-    <div style="width:64px;margin:0 auto 10px">${atlasCoin(64)}</div>
-    <h2 class="serif-it" style="text-align:center;font-size:26px;margin:6px 0 4px">Willkommen bei Atlas</h2>
-    <div class="sm mut" style="text-align:center;margin-bottom:18px;line-height:1.5">Melde dich an oder erstell ein Konto. Deine Daten bleiben dir zugeordnet, gesichert und auf allen Geräten gleich.</div>
-    <input id="au_email" type="email" inputmode="email" placeholder="E-Mail" autocomplete="email">
-    <input id="au_pw" type="password" placeholder="Passwort (min. 6 Zeichen)" autocomplete="current-password" style="margin-top:9px">
-    <div id="au_status" class="xs" style="text-align:center;min-height:15px;margin-top:9px;color:var(--mut2)"></div>
-    <div class="acc-btns">
-      <button class="acc-btn pri" style="flex:1" onclick="atlasAuth('login')">Einloggen</button>
-    </div>
-  </div>`;
+function showAccount(step){const old=document.getElementById('accRoot');if(old)old.remove();
+  const root=document.createElement('div');root.id='accRoot';const reg=_authMode==='register';
+  root.innerHTML='<div class="acc-in">'+`<div style="width:64px;margin:0 auto 14px">${atlasCoin(64)}</div>`+(step==='own'?`
+    <h2 class="serif-it" style="text-align:center;font-size:24px;margin:0 0 6px">Sind das deine Daten?</h2>
+    <div class="sm mut" style="text-align:center;margin-bottom:20px;line-height:1.5">Auf diesem Gerät gibt es schon Einträge. Atlas kann sie in dein Konto übernehmen.</div>
+    <button style="width:100%" onclick="authOwn(true)">Ja, in mein Konto übernehmen</button>
+    <button class="sec" style="width:100%;margin-top:9px" onclick="authOwn(false)">Nein, ohne sie starten</button>
+    <div id="au_status" class="sm mut" role="status" style="text-align:center;min-height:20px;margin-top:12px"></div>`:`
+    <h2 class="serif-it" style="text-align:center;font-size:26px;margin:0 0 6px">Atlas One</h2>
+    <div class="sm mut" style="text-align:center;margin-bottom:20px;line-height:1.5">Deine Daten liegen in deinem Konto, getrennt von allen anderen.</div>
+    <div class="dateseg lab-seg" role="tablist" aria-label="Konto" style="margin-bottom:12px"><button type="button" role="tab" aria-selected="${!reg}" class="${reg?'':'on'}" onclick="authMode('login')">Anmelden</button><button type="button" role="tab" aria-selected="${reg}" class="${reg?'on':''}" onclick="authMode('register')">Neues Konto</button></div>
+    <form onsubmit="event.preventDefault();atlasAuth()"><input id="au_email" type="email" inputmode="email" placeholder="E-Mail" aria-label="E-Mail" autocomplete="username" autocapitalize="none">
+    <input id="au_pw" type="password" placeholder="${reg?'Passwort, mindestens 8 Zeichen':'Passwort'}" aria-label="Passwort" autocomplete="${reg?'new-password':'current-password'}" style="margin-top:9px">
+    <button id="au_go" type="submit" style="width:100%;margin-top:14px">${reg?'Konto erstellen':'Anmelden'}</button></form>
+    <div id="au_status" class="sm" role="status" style="text-align:center;min-height:20px;margin-top:12px;color:var(--amber)"></div>
+    ${reg?'':'<div class="xs mut" style="text-align:center;line-height:1.5">Passwort vergessen? Setz es auf einem angemeldeten Gerät neu: Einstellungen, Konto.</div>'}`)+'</div>';
   document.body.appendChild(root);}
 // Alter aus Geburtsdatum (Jahre) — zur Validierung: es muss ein reales Alter (13–99) sein
 function ageFromBirthday(bd){const b=new Date(bd);if(isNaN(b.getTime()))return null;const nd=new Date();let mo=(nd.getFullYear()-b.getFullYear())*12+(nd.getMonth()-b.getMonth());if(nd.getDate()<b.getDate())mo--;return mo>=0?Math.floor(mo/12):null;}
 function ageValid(bd){const a=ageFromBirthday(bd);return a!=null&&a>=13&&a<100;}
 // Backend-Registrierung (best-effort, blockiert nie): legt/aktualisiert den Nutzer im Worker an, damit du (Dev) Nutzer & Daten exportieren kannst.
-function registerAccount(){try{if(!S.account)return;const base=coachBase();if(!base)return;fetch(base+"/register",{method:"POST",headers:aiHeaders(),body:JSON.stringify({account:S.account,profile:S.profile})}).catch(()=>{});}catch(e){}}
-window.createAccount=(method)=>{
-  const acc={method,pro:false,createdAt:Date.now(),deviceId:deviceId()};
-  if(method==='email'){const fn=($("#ac_fn").value||"").trim(),ln=($("#ac_ln").value||"").trim(),em=($("#ac_em").value||"").trim();
-    if(!fn||em.indexOf('@')<1){flash('Bitte Vorname & gültige E-Mail eingeben');return;}
-    acc.firstName=fn;acc.lastName=ln;acc.email=em;}
-  else{acc.firstName='';acc.appleId='pending';} // echte Apple-Anmeldung folgt in der nativen App-Hülle
-  S.account=acc;save();registerAccount();flash('Konto erstellt');const r=document.getElementById('accRoot');if(r)r.remove();
-  if(!S.onboarded)showOnboarding();else if(!profileComplete())showProfileSetup();else render();};
 function showProfileSetup(){if(document.getElementById('profRoot'))return;const p=S.profile||{};
   const root=document.createElement('div');root.id='profRoot';
   root.innerHTML=`<div class="acc-in">
     <h2 class="serif-it" style="text-align:center;font-size:24px;margin:2px 0 4px">Dein Profil</h2>
-    <div class="sm mut" style="text-align:center;margin-bottom:18px;line-height:1.5">Damit Atlas Kalorien, Schlafbedarf & dein Blutdruck-Optimum für dich berechnet.</div>
+    <div class="sm mut" style="text-align:center;margin-bottom:18px;line-height:1.5">Daraus berechnet Atlas deine Kalorien und Pulszonen.</div>
     <label>Geburtsdatum</label><input id="ps_bd" type="date" max="${todayStr()}" value="${p.birthday||''}">
     <label style="margin-top:11px">Geschlecht</label><select id="ps_sex"><option value="m"${p.sex==='m'?' selected':''}>Mann</option><option value="f"${p.sex==='f'?' selected':''}>Frau</option></select>
-    <div class="row" style="margin-top:11px;gap:9px"><div style="flex:1"><label>Gewicht kg</label><input id="ps_w" type="number" inputmode="decimal" value="${p.weight||''}" placeholder="80"></div><div style="flex:1"><label>Größe cm</label><input id="ps_h" type="number" inputmode="decimal" value="${p.height||''}" placeholder="180"></div></div>
-    <button style="width:100%;margin-top:16px" onclick="finishProfileSetup()">Fertig · App starten</button>
+    <div class="row" style="margin-top:11px;gap:9px"><div style="flex:1"><label>Gewicht kg</label><input id="ps_w" type="number" inputmode="decimal" value="${S.profileDone?p.weight||'':''}" placeholder="80"></div><div style="flex:1"><label>Größe cm</label><input id="ps_h" type="number" inputmode="decimal" value="${S.profileDone?p.height||'':''}" placeholder="180"></div></div>
+    <button style="width:100%;margin-top:16px" onclick="finishProfileSetup()">Fertig</button>
   </div>`;document.body.appendChild(root);}
 window.finishProfileSetup=()=>{const p=S.profile;const bd=($("#ps_bd").value||"").trim(),w=num($("#ps_w").value),h=num($("#ps_h").value);
   if(!bd||!w||!h){flash('Bitte Geburtsdatum, Gewicht & Größe angeben');return;}
   if(!ageValid(bd)){flash('Bitte ein gültiges Geburtsdatum eingeben (Alter 13–99)');return;}
   p.birthday=bd;p.sex=$("#ps_sex").value;p.weight=w;p.height=h;p.age=ageFromBirthday(bd);
-  S.profileDone=true;try{logBody('wt',w);}catch(e){}save();registerAccount();const r=document.getElementById('profRoot');if(r)r.remove();render();flash('Willkommen bei Atlas!');};
+  S.profileDone=true;try{logBody('wt',w);}catch(e){}save();const r=document.getElementById('profRoot');if(r)r.remove();render();flash('Willkommen bei Atlas!');};
 /* Pro-Popup bei erreichtem KI-Limit */
 window.showProModal=(kind)=>{if(document.getElementById('proRoot'))return;
   const root=document.createElement('div');root.id='proRoot';root.onclick=e=>{if(e.target===root)closePro();};
@@ -17619,7 +17599,7 @@ function _atlasIdle(){
   return true;
 }
 function _atlasTryReload(){if(!window._atlasStale)return;clearTimeout(_atlasRT);
-  if(_atlasIdle()){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}location.reload();return;}
+  if(_atlasIdle()){_lsFlush();location.reload();return;}
   _atlasRT=setTimeout(_atlasTryReload,15000);}
 /* Zusaetzlich zur Nummer: Aenderungszeit der ausgelieferten Datei gegen die der geladenen (01.12.). So kommt ein Update
    auch an, wenn die Nummer vergessen wurde. Hoechstens EIN Neuladen je Dateistand (sonst Schleife bei altem Cache). */
@@ -17642,10 +17622,6 @@ function init(){
   if(DEMO_SEED&&!Object.keys(S.days).length)seedDemo();
   // Developer-Zugang: Link mit ?dev=<DEV_SECRET> (oder #dev=…) → überspringt Onboarding + Pro aktiv. Der Code steht NICHT im Quelltext, nur in Cloudflare + im Link.
   try{const q=(location.search||'')+' '+(location.hash||'');const dm=/[?&# ]dev=([^&#\s]+)/.exec(q);if(dm){S.devKey=decodeURIComponent(dm[1]);S.dev=true;const p=S.profile||{};S.account=S.account||{method:'dev',firstName:'Dev',lastName:'',email:'',pro:true,createdAt:Date.now()};S.account.pro=true;S.onboarded=true;S.profileDone=true;p.birthday=p.birthday||'1998-01-01';p.sex=p.sex||'m';p.weight=num(p.weight)||80;p.height=num(p.height)||180;p.age=num(p.age)||27;save();try{history.replaceState(null,'',location.pathname);}catch(e){}}}catch(e){}
-  // Neues Geraet verbinden: Link mit #pair=<token> (vom verbundenen Geraet kopiert).
-  // Der Hash geht nicht an einen Server; er wird sofort aus der Adresse entfernt.
-  try{const pm=/[#&]pair=([A-Za-z0-9_\-.]+)/.exec(location.hash||'');if(pm){localStorage.setItem('atlas_tok',pm[1]);
-    history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>{try{pullState(false);}catch(e){}flash('Gerät verbunden — Daten werden geladen');},1200);}}catch(e){}
   if(S.profile&&S.profile.goal==='maintain')S.profile.goal='recomp'; // Migration alte Ziel-Bezeichnung
   stampAllDays();
   if(S._repairV!==WALGO_VER){try{wRepairOld();}catch(e){}S._repairV=WALGO_VER;save();}
@@ -17663,6 +17639,11 @@ function init(){
   if(n)n.onclick=()=>{const d=dayDate(curDate);d.setDate(d.getDate()+1);curDate=todayStr(d);render()};
   if(t)t.onclick=()=>{curDate=todayStr();render()};
   render();
+  // Erst anmelden (23.12.): ohne Konto kein Abgleich und keine Bandverbindung
+  if(!syncTok()){showAccount();return;}
+  if(!S.account||S.account.email!==_acctBoot&&_acctBoot){S.account=Object.assign({pro:true,createdAt:Date.now()},S.account,{method:'email',email:_acctBoot});save();}
+  if(!S.onboarded){S.onboarded=true;S.usageConfigured=true;save();}
+  if(!S.profileDone&&!_acctHasLocal())showProfileSetup();
   // Eingeloggt? → Server-Stand ziehen (Account-Daten überschreiben lokal, wenn neuer)
   if(typeof pullState==='function'&&syncTok())pullState(false);
   // Beim Zurueckkehren in die App erneut holen: Eine Web-App auf dem Homescreen
@@ -17695,13 +17676,6 @@ function init(){
   // verbinden statt auf den naechsten 30-s-Versuch zu warten
   ['visibilitychange','focus','online'].forEach(ev=>(ev==='visibilitychange'?document:window).addEventListener(ev,()=>{
     if(document.visibilityState==='visible')setTimeout(_wKick,800);}));
-  // 13.10.: "Mit Apple fortfahren" war keine echte Anmeldung, sondern nur ein lokales Konto ohne Sync.
-  // Solche Konten ohne Login entfernen, damit die echte Anmeldung wieder erscheint. Daten bleiben.
-  // Kein Login mehr (App nur fuer mich): lokales Konto anlegen, nie einen
-  // Anmelde-Bildschirm zeigen. Sync laeuft ueber das gespeicherte Geraete-Token.
-  if(!S.account||S.account.method==='apple'){S.account={method:'owner',pro:true,createdAt:Date.now()};save();}
-  // Kein Start-Bildschirm (Onboarding/Profil): das Profil pflegst du in den Einstellungen
-  if(!S.onboarded){S.onboarded=true;S.usageConfigured=true;save();}
 }
 
 /* ===== standalone bootstrap (replaces DCLogic wrapper) ===== */

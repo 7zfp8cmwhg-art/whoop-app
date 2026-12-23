@@ -209,7 +209,7 @@ export default {
         if (!env.WHOOP_KV) return json({ error: "storage_unavailable" }, 500);
         const { email, password } = await request.json().catch(() => ({}));
         const em = emailNorm(email);
-        if (!em || em.indexOf("@") < 1 || !password || String(password).length < 6) return json({ error: "invalid" }, 400);
+        if (!em || em.indexOf("@") < 1 || !password || String(password).length < 8 || String(password).length > 200) return json({ error: "invalid" }, 400);
         if (await env.WHOOP_KV.get("acct:" + em)) return json({ error: "exists" }, 409);
         if (!(await ipGate(env, request.headers.get("CF-Connecting-IP") || "", "reg", 5))) return json({ error: "rate_limited" }, 429);
         const saltHex = toHex(crypto.getRandomValues(new Uint8Array(16)));
@@ -235,6 +235,25 @@ export default {
         const token = newToken();
         await env.WHOOP_KV.put("tok:" + token, em, { expirationTtl: YEAR });
         return json({ ok: true, token, email: em, dev: isDevEmail(em) });
+      }
+
+      // Passwort neu setzen: nur von einem angemeldeten Geraet (23.12.). So kommt man auch ohne das alte Passwort auf ein neues Geraet.
+      if (url.pathname === "/auth/password" && request.method === "POST") {
+        const em = await tokenEmail();
+        if (!em) return json({ error: "unauthorized" }, 401);
+        const { password } = await request.json().catch(() => ({}));
+        if (!password || String(password).length < 8 || String(password).length > 200) return json({ error: "invalid" }, 400);
+        const raw = await env.WHOOP_KV.get("acct:" + em); let acc = {}; try { acc = raw ? JSON.parse(raw) : {}; } catch (e) {}
+        const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+        await env.WHOOP_KV.put("acct:" + em, JSON.stringify({ ...acc, email: em, salt, hash: await pbkdf2(String(password), salt), created: acc.created || Date.now(), changed: Date.now() }));
+        return json({ ok: true, email: em });
+      }
+
+      // Abmelden: der Schluessel dieses Geraets gilt danach nicht mehr
+      if (url.pathname === "/auth/logout" && request.method === "POST") {
+        const h = request.headers.get("X-Atlas-Token") || "";
+        if (h && env.WHOOP_KV) await env.WHOOP_KV.delete("tok:" + h);
+        return json({ ok: true });
       }
 
       // ---- Live-Dev-Status: liefert per Login-Token, ob die Mail in DEV_EMAIL steht ----
