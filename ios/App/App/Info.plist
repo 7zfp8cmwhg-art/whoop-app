@@ -71,6 +71,10 @@
 	</array>
 	<key>UIRequiresFullScreen</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Atlas One nutzt die Kamera, um Barcodes zu scannen und dein Essen zu fotografieren.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Atlas One liest nur die Fotos, die du für einen Essenseintrag auswählst.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Atlas One nimmt beim Diktieren deine Stimme auf und wandelt sie in Einträge um. Die Aufnahme wird nur dafür verwendet.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

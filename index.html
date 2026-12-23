@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="atlas-build" content="110-2026-12-23b">
+<meta name="atlas-build" content="111-2026-12-23c">
 <title>Atlas One</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2048,7 +2048,11 @@ const FOODNAMES=FOODDB.map(f=>f.n);
 function findFood(name){const n=(name||"").toLowerCase().trim();if(!n)return null;const eq=f=>f.n.toLowerCase()===n||(f.alt&&f.alt.some(a=>String(a).toLowerCase()===n));/* Teiltreffer nur am Wortanfang (11.10.: "Butter" wurde zu "Erdnussbutter") */const sw=x=>{x=String(x).toLowerCase();return x.indexOf(n)===0||(x.length>=5&&n.indexOf(x)===0);};const inc=f=>sw(f.n)||(f.alt&&f.alt.some(sw));return FOODDB.find(eq)||(n.length>2?FOODDB.find(inc):null);}
 // Essen + eingenommene Supplements: Grundlage fuer Score, Luecken und Coach
 function microTotal(d){const m=microIntake(d),s2=(typeof microFromSupps==='function')?microFromSupps(d):{};for(const k in s2)m[k]=(m[k]||0)+num(s2[k]);return m;}
-function microIntake(d){const m={};(dayRO(d).meals||[]).forEach(meal=>{if(meal.mi)for(const k in meal.mi)m[k]=(m[k]||0)+num(meal.mi[k])});return m}
+// Die Foto-Erkennung nennt Mikros teils anders als die App (vitb6, copper, mangan …): auf die App-Schluessel uebersetzen, Unbekanntes faellt weg
+const MI_ALIAS={vitaminb12:'b12',vitb12:'b12',cobalamin:'b12',vitaminb6:'b6',vitb6:'b6',vitaminb1:'b1',vitb1:'b1',thiamin:'b1',vitaminb2:'b2',vitb2:'b2',riboflavin:'b2',vitaminb3:'b3',vitb3:'b3',niacin:'b3',vitaminb5:'b5',vitb5:'b5',vitaminb7:'bio',vitb7:'bio',biotin:'bio',vitaminb9:'fol',vitb9:'fol',folat:'fol',folate:'fol',folsaeure:'fol',vitamina:'vita',vitaminc:'vitc',vitamind:'vitd',vitd3:'vitd',vitamine:'vite',vitk:'k1',vitk1:'k1',vitamink1:'k1',vitk2:'k2',vitamink2:'k2',magnesium:'mag',zink:'zinc',zn:'zinc',eisen:'iron',fe:'iron',selen:'sel',selenium:'sel',cholin:'cho',choline:'cho',calcium:'cal',kalzium:'cal',kalium:'pot',potassium:'pot',ballaststoffe:'fib',fiber:'fib',fibre:'fib',jod:'iod',iodine:'iod',iodin:'iod',kupfer:'cop',copper:'cop',mangan:'man',manganese:'man',chrom:'chr',chromium:'chr',molybdaen:'mol',molybdenum:'mol',phosphor:'pho',phosphorus:'pho',natrium:'nao',sodium:'nao',omega3:'ome',glycin:'gly',glycine:'gly',kreatin:'cre',creatine:'cre',taurin:'tau',taurine:'tau',coq10:'coq'};
+function miKey(k){if(MICROS.some(m=>m.k===k))return k;return MI_ALIAS[String(k).toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/[^a-z0-9]/g,'')]||null;}
+function miNorm(mi){const o={};for(const k in mi||{}){const q=miKey(k),v=num(mi[k]);if(q&&v>0)o[q]=(o[q]||0)+v;}return o;}
+function microIntake(d){const m={};(dayRO(d).meals||[]).forEach(meal=>{const mi=miNorm(meal.mi);for(const k in mi)m[k]=(m[k]||0)+mi[k];});return m}
 // Durchschnitt der letzten ~3 Monate (nur Tage mit Mahlzeiten), Essen + eingenommene Supplements
 function dietAvg(k){let sum=0,n=0;const now=dayDate(curDate);for(let i=0;i<90;i++){const d=new Date(now);d.setDate(now.getDate()-i);const ds=todayStr(d),dd=S.days[ds];if(dd&&dd.meals&&dd.meals.length>=2){sum+=num(microTotal(ds)[k]);n++}}return n>=3?{avg:sum/n,days:n}:null}
 function methylFlagFor(nut){let boost=0;const snps=[];(nut.methyl||[]).forEach(sk=>{const st=(S.methylation||{})[sk];const m=METHYL.find(x=>x.k===sk);if(!m)return;if(st==='het'){boost=Math.max(boost,15);snps.push(m.n+' het')}else if(st==='hom'){boost=Math.max(boost,32);snps.push(m.n+' hom')}});return{boost,snps}}
@@ -6138,14 +6142,20 @@ window.setMealType=t=>{mealType=t;render()};
 function downscaleImage(dataUrl,maxDim,q,cb){const img=new Image();img.onload=()=>{let w=img.width,hh=img.height;const sc=Math.min(1,maxDim/Math.max(w,hh));const cw=Math.max(1,Math.round(w*sc)),ch=Math.max(1,Math.round(hh*sc));const cv=document.createElement("canvas");cv.width=cw;cv.height=ch;cv.getContext("2d").drawImage(img,0,0,cw,ch);try{cb(cv.toDataURL("image/jpeg",q));}catch(e){cb(dataUrl);}};img.onerror=()=>cb(dataUrl);img.src=dataUrl;}
 window.captureFood=inp=>{const f=inp.files&&inp.files[0];if(!f)return;
   if(coachBase()&&aiLeft('food')<=0){aiUpsell('food');inp.value='';return;}
-  const r=new FileReader();r.onload=ev=>{downscaleImage(ev.target.result,1024,0.82,small=>{openFoodDraft({photo:small,busy:true});analyzeFood(small);});};r.readAsDataURL(f);};
+  const r=new FileReader();r.onerror=()=>flash('Das Foto ließ sich nicht lesen');r.onloadend=()=>{try{inp.value='';}catch(e){}};r.onload=ev=>{downscaleImage(ev.target.result,1024,0.82,small=>{openFoodDraft({photo:small,busy:true});analyzeFood(small);});};r.readAsDataURL(f);};
+function foodErr(st,t){t=String(t||'');
+  if(st===401)return 'Der Server lehnt die Anfrage ab. Melde dich in den Einstellungen neu an.';
+  if(st===413)return 'Das Foto ist zu groß. Nimm ein kleineres.';
+  if(st===503)return 'Das Tageslimit für Foto-Scans ist erreicht. Morgen geht es weiter.';
+  if(/parse_failed/.test(t))return 'Die Antwort war unvollständig. Fotografiere weniger Teile auf einmal oder trag die Werte ein.';
+  return 'Die Erkennung klappt gerade nicht (Fehler '+st+'). Trag die Werte von Hand ein.';}
 async function analyzeFood(dataUrl,note){
   const base=coachBase();
   if(!base){foodDraftFallback('KI-Foto-Analyse folgt — trag die Werte vorerst manuell ein.');return;}
   try{
     const r=await fetch(base+"/food",{method:"POST",headers:aiHeaders(),body:JSON.stringify({image:dataUrl,note:(note||undefined)})});
     if(r.status===429){aiUse('food',AI_FREE.food);foodDraftFallback(`Gratis-Kontingent (${AI_FREE.food} Foto-Scans) aufgebraucht — unbegrenzt mit Premium (bald).`);return;}
-    if(!r.ok){const t=await r.text().catch(()=>"");foodDraftFallback("Fehler "+r.status+": "+(t||"").slice(0,80));return;}
+    if(!r.ok){const t=await r.text().catch(()=>"");foodDraftFallback(foodErr(r.status,t));return;}
     const d=await r.json().catch(()=>({error:"Antwort unlesbar"}));
     applyFoodResult(d,dataUrl);
   }catch(e){foodDraftFallback("Netzwerk: "+((e&&e.message)||e));}
@@ -6162,8 +6172,10 @@ window.analyzeFoodText=function(){const q=(($("#f_ai")||{value:''}).value||"").t
 };
 function applyFoodResult(d,photo){if(!_foodDraft)openFoodDraft({photo});
   if(d&&d.quota&&d.quota.kind==='food')aiUse('food',d.quota.used);
-  if(d&&d.items&&d.items.length){const agg=d.items.reduce((a,it)=>{a.kcal+=num(it.kcal);a.p+=num(it.p);a.c+=num(it.c);a.f+=num(it.f);a.grams+=num(it.grams);if(it.mi)for(const k in it.mi)a.mi[k]=(a.mi[k]||0)+num(it.mi[k]);if(num(it.nova)>a.nova)a.nova=num(it.nova);if(it.name)a.names.push(it.name);return a;},{kcal:0,p:0,c:0,f:0,grams:0,mi:{},names:[],nova:0});
-    Object.assign(_foodDraft,{busy:false,name:agg.names.join(', ')||_foodDraft.name||'Erkannte Mahlzeit',grams:Math.round(agg.grams)||'',kcal:Math.round(agg.kcal),p:Math.round(agg.p*10)/10,c:Math.round(agg.c*10)/10,f:Math.round(agg.f*10)/10,mi:agg.mi,nova:(agg.nova||null),note:'Von Atlas erkannt — bitte kurz prüfen.'});
+  if(d&&d.items&&d.items.length){const agg=d.items.reduce((a,it)=>{a.kcal+=num(it.kcal);a.p+=num(it.p);a.c+=num(it.c);a.f+=num(it.f);a.grams+=num(it.grams);{const q=miNorm(it.mi);for(const k in q)a.mi[k]=(a.mi[k]||0)+q[k];}if(num(it.nova)>a.nova)a.nova=num(it.nova);if(it.name)a.names.push(it.name);return a;},{kcal:0,p:0,c:0,f:0,grams:0,mi:{},names:[],nova:0});
+    Object.assign(_foodDraft,{busy:false,name:agg.names.join(', ')||_foodDraft.name||'Erkannte Mahlzeit',grams:Math.round(agg.grams)||'',kcal:Math.round(agg.kcal),p:Math.round(agg.p*10)/10,c:Math.round(agg.c*10)/10,f:Math.round(agg.f*10)/10,mi:agg.mi,nova:(agg.nova||null),note:'Von Atlas geschätzt. Prüf vor allem die Menge.'});
+    // Menge aendern rechnet kcal, Makros und Mikros mit
+    if(agg.grams>0){const q=100/agg.grams,m1={};for(const k in agg.mi)m1[k]=agg.mi[k]*q;_foodDraft.per100={kcal:agg.kcal*q,p:agg.p*q,c:agg.c*q,f:agg.f*q};_foodDraft.mi100=m1;}
   }else{Object.assign(_foodDraft,{busy:false,note:(d&&d.error?d.error+' — ':'')+'Nichts erkannt — trag die Werte manuell ein.'});}
   renderFoodDraft();}
 function foodDraftFallback(msg){if(!_foodDraft)openFoodDraft({});_foodDraft.busy=false;_foodDraft.note=msg;renderFoodDraft();}
@@ -6198,7 +6210,7 @@ async function offSearchRobust(q){
 // USDA FoodData Central über den Worker (riesige Datenbank für generische Lebensmittel; Key liegt server-seitig)
 async function usdaSearch(q){try{const r=await fetch(coachBase()+'/foodsearch?q='+encodeURIComponent(q),{headers:aiHeaders()});if(!r.ok)return [];const d=await r.json();return (d.items||[]).filter(x=>x&&x.per100&&x.per100.kcal>0);}catch(e){return [];}}
 function mergeFoodResults(a,b){const seen={},out=[];[...a,...b].forEach(it=>{if(!it)return;const k=(it.name||'').toLowerCase().replace(/\s+/g,' ').trim();if(k&&!seen[k]){seen[k]=1;out.push(it);}});return out;}
-async function offBarcode(code){const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_de,brands,nutriments,serving_size,serving_quantity,code');const d=await r.json();if(d.status!==1||!d.product)return null;return offToItem(d.product);}
+async function offBarcode(code){const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields='+OFF_FIELDS);const d=await r.json();if(d.status!==1||!d.product)return null;return offToItem(d.product);}
 // Kuratierte Basis-Datenbank häufiger Lebensmittel (pro 100 g) — sofort durchsuchbar, damit Standard-Sachen IMMER gefunden werden.
 // [Name, Alias-Suchbegriffe, kcal, Protein, Carbs, Fett]
 const COMMON_FOODS=[
@@ -6369,78 +6381,89 @@ window.foodDraftGrams=function(g){if(!_foodDraft||!_foodDraft.per100)return;cons
   _foodDraft.grams=g;_foodDraft.kcal=Math.round(pp.kcal*r);_foodDraft.p=Math.round(pp.p*r*10)/10;_foodDraft.c=Math.round(pp.c*r*10)/10;_foodDraft.f=Math.round(pp.f*r*10)/10;
   if(_foodDraft.mi100){const mi={};for(const k in _foodDraft.mi100)mi[k]=Math.round(num(_foodDraft.mi100[k])*r*100)/100;_foodDraft.mi=mi;}
   ['kcal','p','c','f'].forEach(k=>{const el=document.getElementById('fd_'+k);if(el)el.value=_foodDraft[k];});};
-/* Barcode-Scanner: BarcodeDetector (Android/Chrome) ODER ZXing-Fallback (iOS/Safari), sonst Nummer manuell */
-let _bcStream=null,_bcRAF=0,_bcDet=null,_bcReader=null,_zxingP=null;
-function loadZXing(){if(window.ZXing&&(window.ZXing.BrowserMultiFormatReader||window.ZXing.BrowserBarcodeReader))return Promise.resolve(window.ZXing);
+/* Barcode-Scanner: eigene Leseschleife auf dem Kamerabild. BarcodeDetector, wo vorhanden, sonst ZXing (iPhone).
+   Ohne Kamera: Foto vom Barcode aus der Galerie oder Nummer von Hand. */
+let _bcStream=null,_bcTimer=0,_bcRead=null,_zxingP=null,_bcBusy=false,_bcMiss={};
+function loadZXing(){if(window.ZXing&&window.ZXing.MultiFormatReader)return Promise.resolve(window.ZXing);
   if(_zxingP)return _zxingP;
-  _zxingP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.19.1/umd/index.min.js';s.onload=()=>res(window.ZXing);s.onerror=()=>rej(new Error('zxing load failed'));document.head.appendChild(s);});
+  _zxingP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.19.1/umd/index.min.js';s.integrity='sha384-NyKHkzm0aj4yWFC3Hh4cp1VflBgCLfStVlAK6WJOdXAht/pj6RHbMcZgUj48rcAs';s.crossOrigin='anonymous';s.onload=()=>res(window.ZXing);s.onerror=()=>{_zxingP=null;s.remove();rej(new Error('zxing load failed'));};document.head.appendChild(s);});
   return _zxingP;}
-window.openBarcodeScan=function(){if(document.getElementById('bcRoot'))return;
+const _bcS=t=>{const s=document.getElementById('bcStatus');if(s)s.textContent=t;};
+// Pruefziffer (EAN-8/13, UPC-A): verhindert falsch gelesene Nummern
+function eanOk(c){c=String(c||'');if(!/^(\d{8}|\d{12}|\d{13})$/.test(c))return false;let s=0;for(let i=c.length-2,w=3;i>=0;i--,w=4-w)s+=(+c[i])*w;return (10-s%10)%10===+c[c.length-1];}
+// Leser: canvas -> Nummer oder null
+async function bcReader(){if(_bcRead)return _bcRead;
+  if('BarcodeDetector' in window){try{const f=await window.BarcodeDetector.getSupportedFormats(),want=['ean_13','ean_8','upc_a','upc_e'].filter(x=>f.includes(x));
+    if(want.includes('ean_13')){const det=new window.BarcodeDetector({formats:want});return _bcRead=async cv=>{const r=await det.detect(cv);return r&&r[0]&&r[0].rawValue||null;};}}catch(e){}}
+  const Z=await loadZXing(),rd=new Z.MultiFormatReader(),h=new Map();
+  h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.UPC_E]);h.set(Z.DecodeHintType.TRY_HARDER,true);rd.setHints(h);
+  return _bcRead=async cv=>{for(const B of [Z.HybridBinarizer,Z.GlobalHistogramBinarizer]){try{const r=rd.decodeWithState(new Z.BinaryBitmap(new B(new Z.HTMLCanvasElementLuminanceSource(cv))));if(r)return r.getText();}catch(e){}finally{try{rd.reset();}catch(e){}}}return null;};}
+window.openBarcodeScan=function(){if(document.getElementById('bcRoot'))return;_bcMiss={};_bcBusy=false;
   const root=document.createElement('div');root.id='bcRoot';
   root.innerHTML=`<div class="bc-modal" onclick="event.stopPropagation()">
     <div class="bc-head"><b>Barcode scannen</b><div class="row flex0" style="gap:8px"><button id="bcTorch" class="sec sm" style="display:none;align-items:center;gap:5px" onclick="toggleTorch()">Licht</button><button class="trend-x" onclick="closeBarcodeScan()" aria-label="Schließen">✕</button></div></div>
-    <div style="position:relative"><video id="bcVideo" class="bc-video" playsinline muted autoplay></video>
-      <div style="position:absolute;left:7%;right:7%;top:26%;height:48%;border:2px solid rgba(255,255,255,.9);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.28);pointer-events:none"></div></div>
-    <div class="xs mut" style="text-align:center;margin-top:8px">Barcode mittig in den Rahmen halten — ruhig & formatfüllend. Bei schlechtem Licht „Licht" antippen.</div>
-    <details style="margin-top:10px"><summary class="lab" style="cursor:pointer">Nummer manuell eingeben</summary>
-      <div class="row" style="margin-top:9px;gap:8px"><input id="bcManual" inputmode="numeric" placeholder="Barcode-Nummer" style="flex:1" onkeydown="if(event.key==='Enter')bcLookup(this.value)"><button class="sec flex0" onclick="bcLookup(document.getElementById('bcManual').value)">Suchen</button></div></details>
-    <div id="bcStatus" class="xs mut" style="margin-top:9px"></div></div>`;
+    <div id="bcCam" style="position:relative"><video id="bcVideo" class="bc-video" playsinline muted autoplay></video>
+      <div style="position:absolute;left:7%;right:7%;top:26%;height:48%;border:2px solid rgba(255,255,255,.9);border-radius:14px;pointer-events:none"></div></div>
+    <div id="bcStatus" class="sm" role="status" style="text-align:center;margin-top:10px;line-height:1.45">Kamera startet …</div>
+    <button class="sec" style="width:100%;margin-top:12px" onclick="document.getElementById('bcFile').click()">Foto vom Barcode wählen</button>
+    <input id="bcFile" type="file" accept="image/*" style="display:none" onchange="bcFromFile(this)">
+    <div class="row" style="margin-top:10px;gap:8px"><input id="bcManual" inputmode="numeric" placeholder="Barcode-Nummer" aria-label="Barcode-Nummer" style="flex:1" onkeydown="if(event.key==='Enter')bcLookup(this.value)"><button class="sec flex0" onclick="bcLookup(document.getElementById('bcManual').value)">Suchen</button></div></div>`;
   root.onclick=e=>{if(e.target===root)closeBarcodeScan();};document.body.appendChild(root);
   startBarcodeCam();};
 window.toggleTorch=()=>{try{const t=window._bcTrack;if(!t)return;window._bcTorch=!window._bcTorch;t.applyConstraints({advanced:[{torch:window._bcTorch}]}).catch(()=>{});const b=document.getElementById('bcTorch');if(b)b.classList.toggle('on',window._bcTorch);}catch(e){}};
+function _bcNoCam(e){const c=document.getElementById('bcCam');if(c)c.style.display='none';
+  const nat=_atlasNative(),n=e&&e.name;
+  _bcS(n==='NotAllowedError'||!navigator.mediaDevices?(nat?'Die Kamera ist gesperrt. Installiere die neueste iPhone-App und erlaube die Kamera unter Einstellungen → Atlas One. Bis dahin geht ein Foto aus der Galerie.':'Die Kamera ist gesperrt. Erlaube sie im Browser oder wähle ein Foto.')
+    :n==='NotReadableError'?'Eine andere App nutzt gerade die Kamera. Schließ sie und versuch es noch einmal.':'Keine Kamera gefunden. Wähle ein Foto oder tipp die Nummer ein.');}
 async function startBarcodeCam(){
-  const v=document.getElementById('bcVideo'),setS=t=>{const s=document.getElementById('bcStatus');if(s)s.textContent=t;};
-  if(!v)return;
-  v.setAttribute('playsinline','');v.setAttribute('muted','');
-  // Rückkamera in hoher Auflösung (Barcodes brauchen Schärfe/Pixel) + Dauer-Autofokus
-  const constraints={video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}};
-  try{_bcStream=await navigator.mediaDevices.getUserMedia(constraints);}
-  catch(e){try{_bcStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});}catch(e2){try{_bcStream=await navigator.mediaDevices.getUserMedia({video:true});}catch(e3){setS('Kein Kamerazugriff — erlaube die Kamera oder gib die Nummer unten manuell ein.');return;}}}
-  v.srcObject=_bcStream;try{await v.play();}catch(e){}
-  // Kamera-Feintuning: Dauer-Autofokus + Taschenlampe (bei schlechtem Licht) freischalten
-  try{const track=_bcStream.getVideoTracks()[0];window._bcTrack=track;window._bcTorch=false;
+  const v=document.getElementById('bcVideo');if(!v)return;
+  v.setAttribute('playsinline','');v.setAttribute('muted','');v.muted=true;
+  let st=null,err=null;
+  // Rückkamera in hoher Auflösung, sonst was da ist. Eine Absage des Nutzers wird nicht wiederholt.
+  for(const c of [{video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}},{video:{facingMode:'environment'}},{video:true}]){
+    try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Object.assign(new Error('x'),{name:'NotAllowedError'});st=await navigator.mediaDevices.getUserMedia(c);break;}catch(e){err=e;if(e&&e.name==='NotAllowedError')break;}}
+  if(!document.getElementById('bcRoot')){if(st)st.getTracks().forEach(t=>t.stop());return;}
+  if(!st){_bcNoCam(err);return;}
+  _bcStream=st;v.srcObject=st;try{await v.play();}catch(e){}
+  try{const track=st.getVideoTracks()[0];window._bcTrack=track;window._bcTorch=false;
     const caps=track.getCapabilities?track.getCapabilities():{};
-    if(caps.focusMode&&caps.focusMode.indexOf&&caps.focusMode.indexOf('continuous')>=0){track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});}
-    // Leichter optischer Zoom → Barcode wird größer/schärfer, deutlich bessere Trefferrate
+    if(caps.focusMode&&caps.focusMode.indexOf&&caps.focusMode.indexOf('continuous')>=0)track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
     if(caps.zoom&&caps.zoom.max){const z=Math.max(caps.zoom.min||1,Math.min(caps.zoom.max,1.8));track.applyConstraints({advanced:[{zoom:z}]}).catch(()=>{});}
     const tb=document.getElementById('bcTorch');if(tb)tb.style.display=caps.torch?'inline-flex':'none';
   }catch(e){}
-  // Zentraler Ausschnitt (ROI) auf ein hochskaliertes Canvas → mehr Pixel auf dem Barcode
-  const _cv=document.createElement('canvas'),_cvx=_cv.getContext('2d',{willReadFrequently:true});
-  function bcFrame(){const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return null;
-    const rw=vw*0.86,rh=vh*0.48,rx=(vw-rw)/2,ry=(vh-rh)/2,scale=Math.min(2,1280/rw);
-    _cv.width=Math.round(rw*scale);_cv.height=Math.round(rh*scale);
-    try{_cvx.drawImage(v,rx,ry,rw,rh,0,0,_cv.width,_cv.height);}catch(e){return null;}return _cv;}
-  // 1) Nativer BarcodeDetector (Android/Chrome) — schnell
-  if('BarcodeDetector' in window){try{
-    _bcDet=new window.BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39']});
-    setS('Barcode mittig in den Rahmen halten.');
-    let _last=0;
-    const loop=async(t)=>{if(!document.getElementById('bcRoot')){stopBarcodeCam();return;}
-      if(!_last||t-_last>90){_last=t;const src=bcFrame()||v;try{const codes=await _bcDet.detect(src);if(codes&&codes.length&&codes[0].rawValue){if(navigator.vibrate)navigator.vibrate(30);bcLookup(codes[0].rawValue);return;}}catch(e){}}
-      _bcRAF=requestAnimationFrame(loop);};
-    _bcRAF=requestAnimationFrame(loop);
-    return;
-  }catch(e){/* fällt auf ZXing zurück */}}
-  // 2) ZXing-Fallback (iOS/Safari & alles ohne BarcodeDetector) — auf dem GLEICHEN Stream, mit Format-Hints + tryHarder
-  try{setS('Scanner wird geladen…');
-    const Z=await loadZXing();const Reader=Z.BrowserMultiFormatReader||Z.BrowserBarcodeReader;
-    let hints=null;
-    try{if(Z.DecodeHintType&&Z.BarcodeFormat){hints=new Map();hints.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.UPC_E,Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.CODE_39]);hints.set(Z.DecodeHintType.TRY_HARDER,true);}}catch(e){}
-    _bcReader=hints?new Reader(hints,250):new Reader();
-    setS('Halte den Barcode ruhig ins Bild.');
-    const cb=(result)=>{if(result){const txt=result.getText?result.getText():result.text;if(txt)bcLookup(txt);}};
-    if(typeof _bcReader.decodeFromStream==='function')await _bcReader.decodeFromStream(_bcStream,v,cb);
-    else if(typeof _bcReader.decodeFromVideoElement==='function')await _bcReader.decodeFromVideoElement(v,cb);
-    else if(typeof _bcReader.decodeFromVideoElementContinuously==='function')await _bcReader.decodeFromVideoElementContinuously(v,cb);
-    else if(typeof _bcReader.decodeFromConstraints==='function')await _bcReader.decodeFromConstraints(constraints,v,cb);
-    else await _bcReader.decodeFromVideoDevice(null,v,cb);
-  }catch(e){setS('Scanner-Problem — gib die Nummer unten manuell ein.');}
+  let read;_bcS('Scanner lädt …');
+  try{read=await bcReader();}catch(e){_bcS('Der Scanner lädt nicht. Prüf das Internet oder tipp die Nummer ein.');return;}
+  _bcS('Halte den Barcode ruhig in den Rahmen.');
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let n=0;
+  const tick=async()=>{if(!document.getElementById('bcRoot')||_bcStream!==st){return;}
+    const vw=v.videoWidth,vh=v.videoHeight;
+    if(vw&&vh&&!_bcBusy){
+      // abwechselnd: Rahmenausschnitt, ganzes Bild, um 90 Grad gedreht (senkrechter Code)
+      const m=n++%4,full=m===1,rot=m===3,rw=full?vw:vw*0.86,rh=full?vh:vh*(rot?0.86:0.5),k=Math.min(1.5,1280/Math.max(rw,rh)),w=Math.round(rw*k),h=Math.round(rh*k);
+      cv.width=rot?h:w;cv.height=rot?w:h;cx.setTransform(1,0,0,1,0,0);if(rot){cx.translate(h,0);cx.rotate(Math.PI/2);}
+      try{cx.drawImage(v,(vw-rw)/2,(vh-rh)/2,rw,rh,0,0,w,h);const code=await read(cv);
+        if(code&&!_bcMiss[code]&&(eanOk(code)||code.length===8)){if(navigator.vibrate)navigator.vibrate(30);await bcLookup(code);}}catch(e){}
+    }
+    _bcTimer=setTimeout(tick,110);};
+  tick();
 }
-function stopBarcodeCam(){if(_bcRAF)cancelAnimationFrame(_bcRAF);_bcRAF=0;if(_bcStream){try{_bcStream.getTracks().forEach(t=>t.stop());}catch(e){}_bcStream=null;}if(_bcReader){try{_bcReader.reset();}catch(e){}_bcReader=null;}}
+// Standbild (Galerie): mehrere Groessen und Drehungen
+async function bcDecodeImage(img){const read=await bcReader(),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true}),W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;
+  for(const crop of [1,0.6,0.4])for(const dim of [1200,2000,700])for(const rot of [0,1]){const rw=W*crop,rh=H*crop,k=Math.min(2,dim/Math.max(rw,rh)),w=Math.round(rw*k),h=Math.round(rh*k);
+    cv.width=rot?h:w;cv.height=rot?w:h;cx.setTransform(1,0,0,1,0,0);if(rot){cx.translate(h,0);cx.rotate(Math.PI/2);}
+    cx.drawImage(img,(W-rw)/2,(H-rh)/2,rw,rh,0,0,w,h);const c=await read(cv);if(c&&(eanOk(c)||c.length===8))return c;await new Promise(r=>setTimeout(r,0));}
+  return null;}
+window.bcFromFile=function(inp){const f=inp.files&&inp.files[0];if(!f)return;_bcS('Lese Barcode …');const u=URL.createObjectURL(f),img=new Image();
+  const end=()=>{URL.revokeObjectURL(u);inp.value='';};
+  img.onload=async()=>{try{const c=await bcDecodeImage(img);if(c)await bcLookup(c);else _bcS('Auf dem Foto ist kein Barcode lesbar. Geh näher ran oder tipp die Nummer ein.');}catch(e){_bcS('Der Scanner lädt nicht. Prüf das Internet oder tipp die Nummer ein.');}end();};
+  img.onerror=()=>{_bcS('Das Foto ließ sich nicht öffnen.');end();};img.src=u;};
+function stopBarcodeCam(){clearTimeout(_bcTimer);_bcTimer=0;if(_bcStream){try{_bcStream.getTracks().forEach(t=>t.stop());}catch(e){}_bcStream=null;}window._bcTrack=null;}
 window.closeBarcodeScan=function(){stopBarcodeCam();const r=document.getElementById('bcRoot');if(r)r.remove();};
-window.bcLookup=async function(code){code=String(code||'').replace(/\D/g,'');if(!code){flash('Barcode eingeben');return;}const s=document.getElementById('bcStatus');if(s)s.textContent='Suche Produkt…';
-  try{const it=await offBarcode(code);if(!it){if(s)s.textContent='Produkt nicht in der Datenbank gefunden — trag es manuell ein.';return;}closeBarcodeScan();openFoodFromDB(it);}catch(e){if(s)s.textContent='Suche fehlgeschlagen (offline?).';}};
+window.bcLookup=async function(code){code=String(code||'').replace(/\D/g,'');if(!code){flash('Barcode eingeben');return;}if(_bcBusy)return;_bcBusy=true;_bcS('Suche Produkt '+code+' …');
+  try{const it=await offBarcode(code);
+    if(!it){_bcMiss[code]=1;_bcS('Produkt '+code+' ist nicht in der Datenbank. Scanne ein anderes oder trag es über „Suchen“ ein.');}
+    else if(document.getElementById('bcRoot')){closeBarcodeScan();openFoodFromDB(it);}
+  }catch(e){_bcS('Die Produktsuche klappt nicht. Prüf das Internet.');}finally{_bcBusy=false;}};
 /* ---- Review-Popup: Werte prüfen, Mahlzeit-Typ wählen, bestätigen/verwerfen ---- */
 let _foodDraft=null;
 window.openFoodDraft=function(dr){_foodDraft=Object.assign({name:'',grams:'',type:mealType,kcal:'',p:'',c:'',f:'',mi:{},photo:null,note:'',corr:'',nova:null,n100:null,ing:'',adds:null,allerg:null,labels:null,busy:false},dr||{});renderFoodDraft();};
@@ -6468,7 +6491,7 @@ function renderFoodDraft(){const d=_foodDraft;if(!d)return;let root=document.get
     <div class="row" style="margin-top:9px"><div style="flex:1"><label>Menge g</label><input id="fd_grams" inputmode="decimal" value="${d.grams||''}"${d.per100?' oninput="foodDraftGrams(this.value)"':''}></div><div style="flex:1"><label>kcal</label><input id="fd_kcal" inputmode="decimal" value="${d.kcal||''}"></div></div>
     <div class="row" style="margin-top:9px"><div style="flex:1"><label>Protein g</label><input id="fd_p" inputmode="decimal" value="${d.p||''}"></div><div style="flex:1"><label>Carbs g</label><input id="fd_c" inputmode="decimal" value="${d.c||''}"></div><div style="flex:1"><label>Fett g</label><input id="fd_f" inputmode="decimal" value="${d.f||''}"></div></div>
     ${d.note?`<div class="xs mut" style="margin-top:11px">${escapeHtml(d.note)}</div>`:''}
-    ${miN.length?`<div class="xs mut" style="margin-top:7px">Mikros erkannt: ${miN.slice(0,8).join(', ')}</div>`:''}
+    ${miN.length?`<div class="xs mut" style="margin-top:7px">Mikros erkannt: ${miN.slice(0,8).map(k=>escapeHtml((MICROS.find(m=>m.k===k)||{}).n||k)).join(', ')}</div>`:''}
     ${d.photo?`<label style="margin-top:13px;display:block">Korrektur / Zus&auml;tze <span class="xs mut">(&Ouml;le, So&szlig;en, Dinge die man schlecht sieht)</span></label><textarea id="fd_corr" rows="2" placeholder="z.&nbsp;B. 1 EL Oliven&ouml;l zum Braten, Mayo, Parmesan &hellip;" style="width:100%;resize:vertical;font:inherit;box-sizing:border-box">${escapeHtml(d.corr||'')}</textarea><button onclick="recalcFoodDraft()" style="width:100%;margin-top:8px;background:var(--panel2);border:1px solid var(--purple);color:var(--purple);border-radius:12px;padding:11px;font:600 14px/1 var(--sans);cursor:pointer">&#8635; Mit Zusatz neu berechnen</button>`:''}
     <label style="display:flex;align-items:center;gap:9px;margin-top:12px;font-size:14px"><input type="checkbox" id="fd_seed" style="width:20px;height:20px;flex:0 0 auto" ${(d.seedOil!=null?d.seedOil:foodFlags(d.name,d).seed)?'checked':''}> Mit Samenöl gekocht <span class="xs mut">(Raps, Sonnenblume, Frittierfett)</span></label>
     <div class="fd-actions"><button class="fd-ok" onclick="confirmFoodDraft()"><span class="fd-check">✓</span> Passt so</button><button class="fd-no" onclick="discardFoodDraft()">Verwerfen</button></div>`}
